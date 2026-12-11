@@ -112,9 +112,9 @@ def main():
                     "hours": res.get("hours"), "mfe_c": res.get("mfe_c"),
                     "mae_c": res.get("mae_c"), "close_px": res.get("close_px"),
                     "usd_pnl": round(usd * res.get("pct", 0) / 100, 2) if res["outcome"] != "NO_FILL" else 0})
-        if res["outcome"] == "NO_FILL" and res_t and res_t["outcome"] != "NO_FILL":
+        if res["outcome"] == "NO_FILL" and res_t and res_t.get("pct") is not None:
             row["touch_only"] = {"outcome": res_t["outcome"], "pct": res_t["pct"],
-                                 "pct_day": res_t["pct_day"]}
+                                 "pct_day": res_t.get("pct_day")}
         brackets.append(row)
         open_until[(cand["slug"], cand["engine"])] = res.get("close_ts") or cand["kill_ts"]
 
