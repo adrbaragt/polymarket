@@ -137,6 +137,40 @@ Run this whenever asking "hold or exit?":
    certainties (e.g. election-certification legs: H\* ≈ 48 days > realistic weeks) — same
    framework, opposite answer. No feelings, ever.
 
+### 5.5 LP-rewards MM pilot (armed Dec-11 2026, 7-day measurement — `rewards_pilot.py`)
+The only sanctioned two-sided quoting on the book, and it is a **pilot, not a business**:
+- **Thesis:** Polymarket pays makers daily (`clobRewards.rewardsDailyRate`) for quoting
+  within `rewardsMaxSpread` of the mid (note: that field is in **cents**). Question the
+  pilot answers with money: do rewards exceed the adverse selection two-sided quoting buys?
+- **Caps:** total footprint ≤ **$150** (inventory + resting quotes), per-market ≤ **$50**,
+  ≤ 3 markets; the $30 floor (R3) is re-checked every run, including same-run placements.
+- **Market eligibility — quiet dated only:** non-sports, mid 0.10–0.90, 24h–14d to end,
+  spread 0.2–6¢, pool **$3–60/day** (pool size is a heat proxy — hot pools concentrate
+  adverse selection), reward minSize fits the slice, and a hard blacklist of news-event
+  classes: elections/candidates/polls, testimony, earnings, streamer/viewership live
+  events, Netflix/chart markets, AI leaderboard markets, geopolitics. A market whose price
+  can move on *unannounced outside events* is not quiet, however big the pool.
+- **Quoting:** maker/post-only only (v3 fallback per §6); bids first — asks only against
+  inventory actually held; quotes re-centered on the live `/book` mid every ~30 min and
+  cancelled when drifted >1.5¢. No inventory accumulation beyond the per-market slice.
+- **Kill rules:** (a) trading PnL (realized + MTM) < **−$20** → cancel all, freeze, hold
+  inventory to redemption; (b) quoted ≥3 days but $0 rewards credited → eligibility
+  mismatch, freeze; (c) day 7: verdict = rewards vs trading PnL, then wind down.
+  Net > 0 → keep as a capped re-armable sleeve; net ≤ 0 → family retired, exclusion stands.
+- **Reporting:** daily Telegram (~21:00 UTC) — per-market quote state, inventory, rewards
+  earned, trading PnL. Day-7 message carries the VERDICT line.
+- **Known interactions:** pilot BUYs reserve cash the fast-carry core recycles. If a
+  high-velocity recycle needs the cash (e.g. a cascade redeploy), the pilot bids are the
+  first thing cancelled — carry outranks rewards, always.
+
+### 5.6 Strategy-family review (Dec-11 2026, measured — settle future "why not X?" here)
+| Family | Verdict | Evidence |
+|---|---|---|
+| Structural arb | **Excluded** | Inside one market YES_ask+NO_ask = 1+spread ≥ 1 (complement books — set arb is impossible). Cross-market negRisk basket scans found only **exhaustiveness traps** (missing "other" outcome ⇒ Σ asks 0.388 "arb" that can pay $0). True exhaustive baskets price to ~0.998 = noise. |
+| Two-sided MM | **Pilot only** (§5.5) | Rewards program is the only paid form; raw spread capture is unlicensed adverse selection. |
+| Perps/funding carry | **Excluded** | Basis carry ≈ 4–12¢/day at sleeve scale — two orders of magnitude below the book's velocity per unit of new operational risk (funding flips, liquidations, venue funding). |
+| Hedging overlays | **Excluded, one exception** | Paying ~1%/cycle certainly to insure tails measured 0/149 & 185/185 taxes ~15% of yield. Revisit only if a single scenario ever threatens **>20% of equity** (current max ≈ 11%). |
+
 ---
 
 ## 6. Execution mechanics (verified against the live API — the bug-free way)
