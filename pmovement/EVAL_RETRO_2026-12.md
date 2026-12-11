@@ -148,12 +148,55 @@ will never open anyway), and harsher kill depths (E2's −426%/day port-vel is w
   before expiry. The velocity floor (0.5%/day for E7 vs 1.0 for scalps) encodes the trade:
   slower capital, but from a different (persistence/accumulation) source than E4 decay.
 
+## Addendum 2 — Elections DB grading (2026-12-11 13:30 UTC)
+
+New instrument: `election_backtest.py` grades engines on the owner's elections collector
+(`betting/polymarket/elections/elections.db`, read-only): **10.6M hourly book snapshots**
+(Nov 7 → present, 68,997 markets, 55 multi-leg fields resolving in-window). Fill semantics
+are upgraded from bar-proxy to **exact maker-book crosses**: a limit BUY fills only when
+`best_ask` actually reaches it; a target SELL only when `best_bid` reaches it; kills are
+checked against the *real post-event print*, exposing gap-throughs. Ground truth (which leg
+resolved YES) is known for every in-window market.
+
+| Engine | n | hit | P* | avg %/leg | port vel $/day | ground-truth note |
+|---|---|---|---|---|---|---|
+| E1 grind | 5 | 40% | 41% | −0.21 | −$0.53 | only **60%** of "grind" legs actually won; **2 of 3 kills were gap-throughs** |
+| E7a leader | 3 | 33% | 68% | −2.34 | −$3.51 | 67% won; 1 gap kill |
+| E7b hold | 0 | — | — | — | — | **no material**: in real election books the 0.84–0.945 + 5–45d + grinding band barely exists |
+| E6a census | **19/55 fields (35%)** had Dutch-book sum > 1.015 one week before the election | | | | |
+
+Findings, in order of importance:
+
+1. **The gap-throughs are the story.** With exact books, E1's losses weren't slow bleeds —
+   they were election-night steps that jumped *clear over* the kill ladder (fill at 0.50
+   when the planned exit was 0.57). This is the long-hold's true risk, invisible in mid-bar
+   replays, and it is exactly the mechanism the owner's "high certainty, hold, flip" idea
+   must survive. Verdict so far: **it doesn't yet, at this geometry** — the drift arrives as
+   steps (which gap you out or skip you), not as a grind you can ladder into.
+2. **E7b's shape doesn't occur in the wild (in this window).** Election favourites sit
+   *below* the band, then *step through it* on count news, then sit *above* it. The
+   smooth-certainty-hold thesis gets a third straight non-sample (bar retro starved, book
+   retro empty). Candidate v3 (pre-registered, forward-only): either widen the band and
+   accept step-entries, or fold E7b into E6a — see 3.
+3. **The real, repeatable resource this DB exposed is E6a overround.** A third of live
+   election fields carried ≥1.5¢ Dutch-book a week out — that's structural (maker skew on
+   longshot YES), not luck, and NO-basket convergence pays it **regardless of who wins**.
+   The full basket-level simulation (all-leg maker fills, Σ(1−bid) cost vs (n−1) payout)
+   is the obvious next build; the census says the material is there in volume.
+4. n is genuinely small (5/3/0) — these are warnings, not executions. But the bar-replay
+   (E1: 21–39%) and the book-grading (E1: 40% with 60% winners) now *agree*: **grind-and-flip
+   as specified is break-even-to-negative**, and the disagreement with the carry engine's
+   ≥0.93 zone is the whole point: it isn't "high certainty" that pays — it's the *last few
+   cents from actually-decided*, which E1 was never supposed to sell as a slow hold.
+
 ## Reproducibility notes
 - **v2 shipped to forward 2026-12-11 10:20 UTC**: E5 confirmation-entry, E3 tick-space
   bracket + grid-sufficiency filter, E4 velocity floor aligned across retro/forward,
   E1/E2 proxy-aware verdicts in the digest. The v1 verdicts above are frozen history;
   v2 is judged only on data that arrives after it ships.
 - History via chunked 6-day windows (endpoint silently returns empty ≥20-day spans).
+- Election grading reads the collector DB strictly read-only (`mode=ro`, streamed queries,
+  `HIST_FACTOR=0.5` for hourly cadence); weekly refresh cron installed (Sun 05:10 UTC).
 - Brackets swept every 6h, non-overlapping per market+engine; fills conservative-primary,
   touch-mode recorded as "ghosts".
 - Deadlines honored: EXPIRED graded at final mark (time-decay losses counted, not ignored).
