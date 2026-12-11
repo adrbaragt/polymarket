@@ -1,2 +1,28 @@
 __pycache__/
 *.pyc
+
+# secrets — never commit
+.env
+*_creds.json
+perps_creds.json
+
+# runtime noise
+*.log
+carry_deploy_state.json
+carry_advisor_state.json
+eisenkot_arm_state.json
+eizenkot_watch_state.json
+snb_funds_state.json
+order_watch_state.json
+pusd_chain_cache.json
+pusd_txclass.json
+portfolio_report.png
+
+# pmovement runtime data (regenerated continuously; the git repo keeps code+docs only)
+pmovement/brackets.jsonl
+pmovement/snapshots.jsonl
+pmovement/rejects.jsonl
+pmovement/last_run.json
+pmovement/spot_prev.json
+pmovement/crontab_backup_*.txt
+pmovement/out/

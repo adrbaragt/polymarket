@@ -1,0 +1,41 @@
+{
+  "universe": {
+    "min_volume24hr": 3000,
+    "events_pages": 8,
+    "page_limit": 50,
+    "exclude_sports_tags": ["sports", "nba", "nfl", "mlb", "nhl", "epl", "ucl", "tennis", "golf", "ufc", "boxing", "cricket", "formula-1", "f1", "esports", "ncaa", "wnba", "mls", "laliga", "serie-a", "bundesliga", "ligue-1", "olympics", "super-bowl", "world-series", "stanley-cup"],
+    "exclude_regex": "tweet|truth social|\\bposts?\\b|say\\b|says\\b|keynote|interview|mention\\b|word or phrase|exact score|vs\\.|draw|series score|moneyline|over/under|win on \\d{4}-\\d{2}-\\d{2}|temperature in|rain in|snow in|at noon|by [0-9]{1,2}(am|pm)",
+    "min_end_hours": 6
+  },
+  "gates": {
+    "spread_mid_max": 0.02,
+    "spread_cheap_max": 0.006,
+    "edge_over_spread_min": 3.0,
+    "vel_min_pct_day": 1.0,
+    "vel_max_pct_day": 15.0,
+    "stability_min": 0.60,
+    "horizon_max_h": 96,
+    "depth_exit_min_usd": 30,
+    "fill_mode": "conservative"
+  },
+  "sizing": {
+    "per_leg_usd": 50,
+    "cheap_leg_usd": 25,
+    "sleeve_usd": 500,
+    "per_underlying_max": 2,
+    "per_theme_max": 3,
+    "loss_budget_usd": 6
+  },
+  "engines": {
+    "E1": {"px_lo": 0.72, "px_hi": 0.93, "end_h_lo": 6, "end_h_hi": 96, "target_c_min": 0.02, "target_c_max": 0.06, "kill_c": 0.04},
+    "E2": {"min_volume24hr": 20000, "spot_move_min": 0.004, "pm_lag_frac": 0.40, "window_h": 6, "target_rel": 0.04, "kill_rel": 0.045},
+    "E3": {"px_lo": 0.02, "px_hi": 0.25, "end_h_lo": 12, "end_h_hi": 120, "mom_ticks_min": 2, "target_rel": 0.10, "kill_rel": 0.08},
+    "E4": {"px_lo": 0.20, "px_hi": 0.78, "end_h_lo": 48, "end_h_hi": 504, "slope_c_min": 0.0025, "jump_max": 0.012, "target_rel": 0.045, "kill_rel": 0.05},
+    "E5": {"anchor_h": 48, "wick_ticks_min": 3, "wick_range_mult": 0.5, "anchor_stab_max": 0.02, "target": "anchor", "kill_below_ticks": 2, "window_h": 48},
+    "E6": {"overround_min": 0.015, "inversion_ticks_min": 2, "close_frac": 0.5, "px_lo": 0.08, "px_hi": 0.92}
+  },
+  "llm": {"enabled": true, "model": "qwen/qwen4-35b-a3b", "max_calls": 12},
+  "retro": {"days": 30, "markets_cap": 320, "sweep_step_h": 6, "crypto_symbols": {"BTC": "BTCUSDT", "ETH": "ETHUSDT", "SOL": "SOLUSDT", "XRP": "XRPUSDT"}},
+  "watch": {"every_min": 10, "track_top": 36, "end_h_max": 60, "min_volume24hr": 20000},
+  "email": {"subject_prefix": "[pmovement]", "to": null}
+}
