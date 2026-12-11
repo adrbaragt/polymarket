@@ -38,5 +38,5 @@
   "llm": {"enabled": true, "model": "qwen/qwen4-35b-a3b", "max_calls": 12},
   "retro": {"days": 30, "markets_cap": 320, "sweep_step_h": 6, "crypto_symbols": {"BTC": "BTCUSDT", "ETH": "ETHUSDT", "SOL": "SOLUSDT", "XRP": "XRPUSDT"}},
   "watch": {"every_min": 10, "track_top": 36, "end_h_max": 60, "min_volume24hr": 20000},
-  "email": {"subject_prefix": "[pmovement]", "to": null}
+  "email": {"subject_prefix": "[pmovement]", "to": "adriano.barenco@unil.ch"}
 }
