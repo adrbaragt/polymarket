@@ -185,6 +185,10 @@ The only sanctioned two-sided quoting on the book, and it is a **pilot, not a bu
   once — re-quoting follows R2: allowed while the new price still passes every §4 gate,
   abandoned the moment it does not.
 - Outcomes are title-case: `["Yes","No"]`.
+- **Tick size is per-market, not global** (lesson 2026-12-11, Suez 290+ leg): read
+  `orderPriceMinTickSize` from the market detail BEFORE quoting. Ship-threshold/count
+  families quote $0.01 ticks (0.969 rounds onto the 0.97 ask → "crosses book" rejects);
+  crypto dailies use $0.001. "Ask − 1 tick" means one *market* tick.
 - Gamma `endDate` can be stale/missing → scan both date-filtered and back-dated
   ("still accepting") event queries; undated-but-accepting candidates go to an *undated*
   bucket that is ENTER-able only if the question text itself implies ≤72h resolution.
@@ -215,6 +219,9 @@ The only sanctioned two-sided quoting on the book, and it is a **pilot, not a bu
   price-trigger alerts with once-per-print-date semantics for external series (Ornn).
 - **Milestone studies:** any "is there an edge in X?" hunch converts to a data ledger
   (nightly capture, fixed day-1/5/10/20/30 report cadence) before a single dollar moves.
+- **Bounded self-judging pilots** (§5.5): when a new family gets a "maybe", it gets hard
+  caps, kill rules, a fixed end-date, a daily report, and a verdict line that can only be
+  KEEP-capped or RETIRE — never "extend because it's early".
 
 ---
 
