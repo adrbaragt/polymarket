@@ -98,11 +98,14 @@ def main():
             anchor = sorted(mid for _, mid, _, _ in hist)[-len(hist) // 2]
             lo = min(p for p in (x[1] for x in hist[-3:]))
             tick = m["tick"]
+            mid_now = hist[-1][1]
             if anchor - lo >= max(L.cfg()["engines"]["E5"]["wick_ticks_min"] * tick, 0.01) \
-                    and m["end_ts"] - now > 48 * 3600 and deployed <= s["sleeve_usd"]:
+                    and m["end_ts"] - now > 48 * 3600 and deployed <= s["sleeve_usd"] \
+                    and lo + 0.5 * tick <= mid_now <= lo + 3 * tick:  # v2: confirmation print
                 cd, _ = engines._cand("E5", m, "yes", tick, now, lo + tick, anchor,
                                       lo - 2 * tick, now + 48 * 3600,
-                                      "intraday forced-flow wick vs session anchor", 24)
+                                      "intraday forced-flow wick, entered only after the "
+                                      "first higher print, vs session anchor", 24)
                 if cd:
                     bk = L.book(cd["token"])
                     if not engines.gates_live(cd, bk):

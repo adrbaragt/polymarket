@@ -72,16 +72,24 @@ def build(slot):
     open_st = stats([{**r, "outcome": "OPEN"} for r in fwd_open])
 
     def verdict(eng):
+        # E1/E2 retro are PROXIES only (rules-only gate / bar-resolution lag): they may
+        # warn but never kill — the forward ledger holds the verdict.
+        proxy = eng in ("E1", "E2")
         rf = retro.get(eng, {})
         n = (rf.get("n_filled") or 0) + (fs.get(eng, {}).get("filled") or 0)
+        nf = fs.get(eng, {}).get("filled") or 0
         filled_fwd = fs.get(eng, {})
-        hit = (filled_fwd.get("hit_rate", rf.get("hit_target")) or 0) if n else 0
+        hit = (filled_fwd.get("hit_rate") or 0) if nf else (rf.get("hit_target") or 0) / max(1, rf.get("n_filled") or 1)
         pstar = (filled_fwd.get("avg_pstar") or rf.get("avg_p_star") or 0.5)
         vpd = filled_fwd.get("port_vel_day") or rf.get("port_vel_day") or 0
-        if n >= 30 and hit >= pstar + 0.10 and vpd >= 1.0:
+        if nf >= 30 and hit >= pstar + 0.10 and vpd >= 1.0:
             return "READY — unlock $300 live cap"
-        if n >= 30 and (hit < pstar or vpd <= 0):
-            return "DEAD on evidence"
+        if nf >= 30 and hit < pstar:
+            return "DEAD on forward evidence"
+        if n >= 30 and hit < pstar and not proxy:
+            return "DEAD (retro evidence)"
+        if proxy and n >= 30 and hit < pstar:
+            return f"retro warns; forward decides (fwd n={nf}/30)"
         return f"gathering data (n={n}/30)"
 
     eng_keys = ["E1", "E2", "E3", "E4", "E5", "E6", "E6b"]

@@ -28,6 +28,11 @@ def _cand(engine, m, side, tick, now, entry, target, kill, kill_ts, cause, eta_h
     p_star = loss / (gain + loss)
     vel = gain / max(eta_h, 1) * 24 * 100
     g = cfg()["gates"]
+    # per-engine velocity floors (retro and forward grade identically): decay-grind E4
+    # is legitimately slow — it is the carry engine's cousin, not a scalp
+    vfloor = 0.6 if engine == "E4" else g["vel_min_pct_day"]
+    if vel < vfloor:
+        return None, f"velocity {vel:.1f}%/d < floor {vfloor}"
     vel_cap = g["vel_max_pct_day"] if entry > 0.10 else 30.0  # cheap ticks are %-large by nature
     if vel > vel_cap:
         return None, f"velocity {vel:.1f}%/d > trap-cap"
@@ -40,6 +45,7 @@ def _cand(engine, m, side, tick, now, entry, target, kill, kill_ts, cause, eta_h
         "p_star": round(p_star, 3), "vel_day": round(vel, 2),
         "cause": cause, "end_ts": m["end_ts"], "vol24": m["vol24"],
         "tags": m["tags"][:3], "strike": m.get("strike"),
+        "spec": cfg().get("spec_version", "v1"),
     }, None
 
 
@@ -122,9 +128,16 @@ def detect_E3(m, hist_yes, now, bks=None):
     if mom < c["mom_ticks_min"] * tick or (st and st["slope_hr"] <= 0):
         return None, "no-runup-momentum"
     entry = _maker_entry((bks or {}).get("yes"), tick, px)
+    # v2 (pre-registered from the 27d retro): brackets must be expressible on the
+    # market's tick grid — a 10% target that costs 1 tick of a 1c grid on a 5c leg
+    # is noise-suicide, not a trade
+    tgt = max(entry * c["target_rel"], 5 * tick)
+    kl = max(entry * c["kill_rel"], 4 * tick)
+    if tgt / entry > 0.30 or kl / entry > 0.35:
+        return None, "tick-grid too coarse for bracket"
+    target = entry + tgt
+    kill = entry - kl
     eta_h = max(12, h_end - 12)
-    target = entry * (1 + c["target_rel"])
-    kill = entry * (1 - c["kill_rel"])
     return _cand("E3", m, "yes", tick, now, entry, target, kill,
                  m["end_ts"] - 12 * 3600,
                  f"pre-catalyst runup: +{mom*100:.1f}c/48h into {h_end:.0f}h-dated event; "
@@ -197,9 +210,16 @@ def detect_E5(m, hist_yes, now, bks=None, side="yes"):
     low = min(win[-12:])          # wick is fresh (last ~60min)
     threshold = max(c["wick_ticks_min"] * tick,
                     c["wick_range_mult"] * (max(win) - min(win)) * 0.25)
-    if med - low < threshold or px > low + 2 * tick:
+    # v2 (pre-registered from the 27d retro): enter only AFTER the tape turns —
+    # the first higher print confirms the sweep is over, we pay ~1 extra tick
+    # to dodge wicks that are actually informed-flow trends beginning.
+    if med - low < threshold:
         return None, "no-fresh-wick"
-    entry = low + tick
+    if px <= low + 0.5 * tick:
+        return None, "no-reversion-confirmation"
+    if px > low + 3 * tick:
+        return None, "reversion-almost-done"
+    entry = px
     target = med
     if target - entry < 2 * tick:
         return None, "reversion-too-small"

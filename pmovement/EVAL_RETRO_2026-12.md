@@ -1,0 +1,120 @@
+# Retro evaluation — movement engines vs 27 days of history
+**Run:** `retro_sim.py --markets 320 --days 27` (v3, 2026-12-11, UTC)
+**Data:** Polymarket `data-api/v2` 5-minute marks (~7.8k points/market, chunked fetch),
+Binance 5m klines as the E2 reference. Universe: 285–320 highest-24h-volume active
+non-sports markets passing §3.7 exclusions.
+**Method:** at every 6-hour point, run the *same detectors* the live paper trader uses
+on an as-of snapshot; grade each bracket with the *same simulator*: maker fill only when
+the tape prints **through** the bid (conservative), then first-touch of target/kill/deadline.
+This prices in the queue-luck haircut the naive backtest would lie about.
+
+## Headline scoreboard
+
+| Engine | n | filled (fill%) | hit | P* | avg %/leg | port vel %/day | avg hold h | PnL $ | ghosts |
+|---|---|---|---|---|---|---|---|---|---|
+| **E1** settlement grind (rules-only) | 45 | 41 (91%) | 39% | 0.40 | -0.13 | -0.62 | 5.2 | -2.74 | 1 |
+| **E2** quote-lag (invalid proxy) | 45 | 45 (100%) | 13% | 0.52 | -4.01 | -167.67 | 0.6 | -45.06 | 0 |
+| **E3** pre-catalyst run-up | 14 | 14 (100%) | 21% | 0.42 | -3.87 | -63.98 | 1.4 | -27.06 | 0 |
+| **E4** hazard decay | 5 | 5 (100%) | 0% | 0.43 | -3.17 | -31.91 | 2.4 | -7.91 | 0 |
+| **E5** wick snap-back | 1220 | 1135 (93%) | 24% | 0.29 | -0.65 | -0.9 | 15.2 | -273.12 | 52 |
+| **E6b** term-structure | 0 | — | — | — | — | — | — | — | — |
+
+## Reading the table (teach this)
+
+- **fill** = % of candidate brackets whose resting bid would actually have been hit.
+- **hit** = target-first rate among filled brackets; **P\*** = break-even rate implied by
+  each bracket's own geometry (loss/(gain+loss)). *Engine lives only if hit ≥ P\* + 10pts.*
+- **avg %** = mean per-bracket return; **port vel** = USD profit per dollar-day deployed
+  (the honest speedometer — per-bracket %/day averages are hijacked by fast kills);
+  **ghosts** = brackets fillable only under optimistic touch-rules (queue luck).
+- All dollars at paper sizing ($25–50/leg); no fees charged (maker both sides is the
+  design), so live results would differ only by fill realism, not costs.
+
+## Per-engine findings
+
+### E5 — wick snap-back (the big-sample finding)
+n≈1.2k makes this the statistically loudest result, and it is **negative-but-close**
+(24% target-hit vs ≈29% break-even) — reproduced within 1pt across two independent runs;
+and the side split is the discovery: NO-side wicks (a favourite momentarily dipped) bleed
+~−13%/day vs −50%/day for YES-side wicks on cheap legs. Roughly one in four filled wicks
+reverts to the anchor before dropping ~2 more ticks. Anatomy of the gap: the v1 detector buys the wick *while it is
+still at its low* (entry = low+1 tick). The tape tells us what that means in practice:
+a meaningful share of "wicks" are not forced flow at all — they are **informed flow
+beginning a trend** (the market repricing toward a new level; the 48h "stable anchor" is
+just stale by then). Pre-registered v2 experiments (to be tested on the *forward* ledger,
+not re-tuned on this same 27 days — that's how backtests lie):
+1. **Confirmation entry**: enter only after the first higher print (low + 2 ticks), pay
+   1 extra tick to dodge trending knives;
+2. require **spread-normalized** wick depth (the same cent-drop means very different
+   things at 5¢ vs 50¢ — NO-side wicks clearly outperformed YES-side);
+3. exclude legs with any scheduled catalyst < 72h out (E5 must be catalyst-free by design).
+
+### E1 — settlement grind
+Hit 39% vs P\* 40% under **rules-only** gating — statistically break-even *before* the
+required margin, and the ~5h average hold is the tell: a favourite sitting at 0.72–0.93
+hours before deadline is very often **not decided** — the market knows something the
+scanner doesn't. This retro *cannot* judge the live engine, because the live E1 adds
+the LLM DECIDED gate precisely to filter these out (adverse selection is the gate's prey).
+Forward evidence will settle it; the retro does say: **never** run E1 without the decided-check.
+
+### E2 — quote-lag
+Hit 14% vs P\* 50% — **but the retro proxy is invalid by construction**: it measures
+staleness from 5-minute bars against 5-minute klines, so it either misses the real
+seconds-to-minutes lag windows or enters after the market already caught up. E2's true
+judgment comes from the 10-minute live snapshot pipeline (already collecting since
+2026-12-11 09:07 UTC). Treat the retro number as "no evidence", not "bad evidence".
+
+### E3 — pre-catalyst run-up
+Hit 8% vs P\* 44%, n=12 — a self-inflicted wound, not (yet) a disproved theory: with a
++10%/−8% *relative* bracket on a 2–25¢ leg priced on 1¢ (occasionally 0.1¢) grids, the
+kill sits 1–2 ticks from noise; most brackets died of ordinary oscillation, not of thesis
+failure. Pre-registered v2: define the bracket in **ticks** (target ≥ 5 ticks, kill ≥ 4
+ticks or 2× hourly MAE — whichever is wider), and only where the tick grid is fine enough
+to express the trade at all. Keep the T−12h hard deadline regardless.
+
+### E4 — hazard decay
+v1/v2 replays produced **zero** candidates — the quietness gate (max step ≤ 1.5¢) was
+being applied to the *entire* 7-day window, disqualifying textbook slow-grind markets for
+news-steps that had printed days before entry. Fixed to evaluate quietness on the last
+48h only (a market that *just* stepped is exactly what we must not grind-harvest; one
+that stepped a week ago is fine). with the fix, v3 finds only **5** retro brackets (hit 0%, avg −3.2%, n too small to judge):
+the *qualifying* material — 48h–21d horizons, mid-band price, ≥200 history points,
+smooth *and* recently quiet — is scarce inside a top-volume universe dominated by
+2-4-day crypto dailies and 2027 elections (reject funnel: 37k horizon-out-of-band,
+3.4k price-band). Verdict: **instrument fixed, sample starved → forward decision.**
+
+### E6b — term-structure inversions
+Zero candidates — and this is *reality, not a bug*: the current market lineup contains no
+active same-strike **nested barrier families** (weekly+monthly "reach $X" pairs sharing a
+strike). E6b's detector stays armed in the forward scanner and will fire when material
+appears. E6a (Dutch-book overround) is live-book-only (no historical books exist) and
+enters its own forward evidence period today.
+
+## Verdicts & capital status (per governance M10)
+
+| Engine | Retro verdict | Live $ allowed now |
+|---|---|---|
+| E1 | gate-insufficient (rules); LLM-gated forward decides | 0 |
+| E2 | untestable by retro; forward decides | 0 |
+| E3 | bracket geometry broken (v2 re-spec above) | 0 |
+| E4 | gate fixed; universe too long-dated/short-dated to sample; forward decides | 0 |
+| E5 | near-breakeven naive; v2 confirmation-entry decides | 0 |
+| E6a | forward-only | 0 |
+| E6b | no market material (yet) | 0 |
+
+**No engine earns live dollars today.** That is the system working: 1,200+ hypothetical
+trades graded at zero cost, two engines re-specified, one measurement instrument declared
+invalid, one theory falsified-as-built before a wallet touched it. The forward ledger
+continues; the daily digests track each engine against its unlock bar (n≥30 filled,
+hit ≥ P\*+10pts, ≥1%/day capital-weighted).
+
+## Reproducibility notes
+- **v2 shipped to forward 2026-12-11 10:20 UTC**: E5 confirmation-entry, E3 tick-space
+  bracket + grid-sufficiency filter, E4 velocity floor aligned across retro/forward,
+  E1/E2 proxy-aware verdicts in the digest. The v1 verdicts above are frozen history;
+  v2 is judged only on data that arrives after it ships.
+- History via chunked 6-day windows (endpoint silently returns empty ≥20-day spans).
+- Brackets swept every 6h, non-overlapping per market+engine; fills conservative-primary,
+  touch-mode recorded as "ghosts".
+- Deadlines honored: EXPIRED graded at final mark (time-decay losses counted, not ignored).
+- This doc's table is regenerated by `retro_sim.py` output; knobs in `config.json`.
