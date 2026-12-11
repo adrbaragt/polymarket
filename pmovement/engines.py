@@ -29,8 +29,8 @@ def _cand(engine, m, side, tick, now, entry, target, kill, kill_ts, cause, eta_h
     vel = gain / max(eta_h, 1) * 24 * 100
     g = cfg()["gates"]
     # per-engine velocity floors (retro and forward grade identically): decay-grind E4
-    # is legitimately slow — it is the carry engine's cousin, not a scalp
-    vfloor = 0.6 if engine == "E4" else g["vel_min_pct_day"]
+    # and the slow E7 holds are legitimately below the scalp floor
+    vfloor = g.get("vel_floor_override", {}).get(engine, g["vel_min_pct_day"])
     if vel < vfloor:
         return None, f"velocity {vel:.1f}%/d < floor {vfloor}"
     vel_cap = g["vel_max_pct_day"] if entry > 0.10 else 30.0  # cheap ticks are %-large by nature
@@ -69,8 +69,9 @@ def gates_live(cand, bk):
         return f"edge {edge:.3f} < {g['edge_over_spread_min']}x half-spread"
     if edge < 2 * cand["tick"]:
         return "edge < 2 ticks"
-    if cand["vel_day"] < g["vel_min_pct_day"]:
-        return f"velocity {cand['vel_day']}%/d < {g['vel_min_pct_day']}"
+    if cand["vel_day"] < g.get("vel_floor_override", {}).get(
+            cand["engine"], g["vel_min_pct_day"]):
+        return f"velocity {cand['vel_day']}%/d < floor"
     return None
 
 
@@ -352,3 +353,70 @@ def detect_E6b(m_short, m_long, px_short, px_long, now):
 
 
 DETECTORS = {"E1": detect_E1, "E3": detect_E3, "E4": detect_E4, "E5": detect_E5}
+
+
+# ------------------------------------------------- E7 slow certainty holds ---
+def detect_E7a(m, hist_yes, now, bks=None, second_px=0.0, rival_drop=0.0):
+    """Leader accumulation in a shrinking multi-candidate field: buy the dominant
+    leg after rivals' mass has been collapsing; sell the grind, never the finish."""
+    c = cfg()["engines"]["E7a"]
+    hist = hist_yes
+    if len(hist) < 200:
+        return None, "thin-history"
+    px = hist[-1][1]
+    h_end = (m["end_ts"] - now) / 3600
+    if h_end < c["end_h_min"]:
+        return None, "field-resolving-too-soon"          # that's E1/E6 territory
+    if not (c["px_lo"] <= px <= c["px_hi"]):
+        return None, "leader-px-out-of-band"
+    if px < c["dominance_min"] * max(second_px, 0.001):
+        return None, "not-dominant-leader"
+    if rival_drop < c["rival_drop_min"]:
+        return None, "field-not-narrowing"
+    st = px_stats(hist)
+    if st["slope_hr"] < c["slope_c_min"]:
+        return None, "leader-not-accumulating"
+    tick = m["tick"]
+    entry = _maker_entry((bks or {}).get("yes"), tick, px)
+    target = entry + max(4 * tick, entry * 0.02)
+    kill = entry - max(6 * tick, entry * 0.045)
+    drift_h = (target - entry) / st["slope_hr"]
+    eta_h = min(c["hold_h"], max(48, drift_h))
+    return _cand("E7a", m, "yes", tick, now, entry, target, kill,
+                 now + eta_h * 3600,
+                 f"leader accumulation: field share {px:.2f} vs rival {second_px:.2f}, "
+                 f"rival mass -{rival_drop*100:.1f}c/7d (dated eliminations keep "
+                 f"compressing it) — sell the grind, never the finish", eta_h)
+
+
+def detect_E7b(m, hist_yes, now, bks=None):
+    """Certainty hold: a 0.84-0.945 favourite weeks from resolution; FLB says the
+    favourite is underpriced -> it grinds toward the 0.95 zone. Statistical bet on
+    the drift, so recent quietness + positive slope are required."""
+    c = cfg()["engines"]["E7b"]
+    hist = hist_yes
+    if len(hist) < 200:
+        return None, "thin-history"
+    px = hist[-1][1]
+    h_end = (m["end_ts"] - now) / 3600
+    if not (c["end_h_lo"] <= h_end <= c["end_h_hi"]):
+        return None, "horizon-out-of-band"
+    if not (c["px_lo"] <= px <= c["px_hi"]):
+        return None, "fav-px-out-of-band"
+    st = px_stats(hist)
+    if st["slope_hr"] < c["slope_c_min"]:
+        return None, "fav-not-grinding-up"
+    tail48 = [p for t, p in hist if t >= now - 48 * 3600]
+    if tail48 and max(abs(b - a) for a, b in zip(tail48, tail48[1:])) > c["jump_max"]:
+        return None, "recent-step-instability"
+    tick = m["tick"]
+    entry = _maker_entry((bks or {}).get("yes"), tick, px)
+    target = entry + max(3 * tick, entry * c["target_rel"])
+    kill = entry - max(6 * tick, entry * c["kill_rel"])
+    drift_h = (target - entry) / max(st["slope_hr"], 1e-9)
+    eta_h = min(336, max(48, drift_h))
+    return _cand("E7b", m, "yes", tick, now, entry, target, kill,
+                 now + eta_h * 3600,
+                 f"certainty hold: {px:.3f} favourite, +{st['slope_hr']*100:.2f}c/day "
+                 f"drift, quiet last 48h; underpriced-favourite grind, exit before "
+                 f"the 0.95 zone", eta_h)

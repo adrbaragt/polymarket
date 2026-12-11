@@ -120,6 +120,21 @@ def main():
 
     print(f"[retro] sweep {len(by_slug)} markets x "
           f"{(t_end - t_start) // step:.0f} points…")
+
+    # E7a needs the FIELD view: mutually-exclusive neg-risk events only (threshold
+    # ladders are nested, not competitive — dominance math would be meaningless)
+    fields = {}
+    for slug, m in by_slug.items():
+        if m["neg_risk"]:
+            fields.setdefault(m["event"], []).append(slug)
+    fields = {k: v for k, v in fields.items() if len(v) >= 4}
+    print(f"[retro] E7a fields (>=4 listed legs): {len(fields)}")
+
+    def px_at(slug, t0):
+        ts, pxs = slug_lists[slug]
+        i = bisect.bisect_right(ts, t0) - 1
+        return pxs[i] if i >= 0 else None
+
     t = t_start
     while t <= t_end:
         for slug, m in by_slug.items():
@@ -140,7 +155,7 @@ def main():
                         rejects[f"{eng}:{rj.split()[0]}"] = rejects.get(f"{eng}:{rj.split()[0]}", 0) + 1
                     else:
                         cands.append(cd)
-            for eng in ("E1", "E3"):
+            for eng in ("E1", "E3", "E7b"):
                 cd, rj = getattr(engines, f"detect_{eng}")(m, hist_view, t, {})
                 if cd is None:
                     rejects[f"{eng}:{rj.split()[0]}"] = rejects.get(f"{eng}:{rj.split()[0]}", 0) + 1
@@ -166,6 +181,37 @@ def main():
                     rejects[f"{cd['engine']}:busy"] = rejects.get(f"{cd['engine']}:busy", 0) + 1
                     continue
                 record(cd, hist_fut, m)
+
+        # E7a — leader accumulation across mutually-exclusive fields
+        for ev, slugs in fields.items():
+            px_now = {s: px_at(s, t) for s in slugs}
+            live = {s: p for s, p in px_now.items() if p is not None}
+            if len(live) < 4:
+                continue
+            ordered = sorted(live.items(), key=lambda x: -x[1])
+            leader_slug, lpx = ordered[0]
+            second = ordered[1][1]
+            t7 = t - 7 * 86400
+            px_7d = {s: px_at(s, t7) for s in live}
+            mass_now = sum(live.values())
+            mass_7d = sum(p for p in px_7d.values() if p is not None)
+            drop = mass_7d - mass_now if len([p for p in px_7d.values() if p]) >= 4 else 0
+            m = by_slug[leader_slug]
+            ts, pxs = slug_lists[leader_slug]
+            i = bisect.bisect_right(ts, t) - 1
+            hv = list(zip(ts[max(0, i - 2016):i + 1], pxs[max(0, i - 2016):i + 1]))
+            hf = list(zip(ts[i + 1:], pxs[i + 1:]))
+            if not hf or len(hv) < 200:
+                continue
+            cd, rj = engines.detect_E7a(m, hv, t, {},
+                                        second_px=second, rival_drop=max(0.0, drop))
+            if cd is None:
+                rejects[f"E7a:{(rj or '?').split()[0]}"] = rejects.get(f"E7a:{(rj or '?').split()[0]}", 0) + 1
+                continue
+            key = (cd["slug"], "E7a")
+            if key in open_until and t < open_until[key]:
+                continue
+            record(cd, hf, m)
         t += step
         sys.stdout.write(".")
         sys.stdout.flush()
@@ -203,7 +249,7 @@ def main():
     prim = [b for b in brackets]
     res = {"generated_ts": L.now_ts(), "days": days, "markets": len(by_slug),
            "reject_reasons": rejects}
-    for eng in ("E1", "E2", "E3", "E4", "E5", "E6b"):
+    for eng in ("E1", "E2", "E3", "E4", "E5", "E6b", "E7a", "E7b"):
         rows = [b for b in prim if b["engine"] == eng]
         filled = [b for b in rows if b["status"] == "CLOSED"]
         touch_only = []

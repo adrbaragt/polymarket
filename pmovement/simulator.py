@@ -34,7 +34,10 @@ def simulate(cand, series, mode="conservative", tick=None):
             outcome, close_ts, close_px = "TARGET", t, target
             break
         if p <= kill + 1e-12:
-            outcome, close_ts, close_px = "KILLED", t, kill
+            # gap realism: a resting sell-ladder can only execute at the tape.
+            # If the print THROUGH the kill is worse than the kill level, that is
+            # the loss we take — no fantasy fills at the idealised price.
+            outcome, close_ts, close_px = "KILLED", t, min(p, kill)
             break
     if fill_ts is None:
         return {"outcome": "NO_FILL"}

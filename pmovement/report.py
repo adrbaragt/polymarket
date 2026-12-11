@@ -32,6 +32,12 @@ PEDAGOGY = {
           "and get paid by the reversion to the stable anchor.",
     "E6": "Structural convergence: Dutch-book overrounds and barrier term-structure "
           "inversions are closed by arbitrage bots — we ride alongside them.",
+    "E7a": "Leader accumulation: in shrinking multi-candidate fields (awards, nominations), "
+           "every rival's collapse re-weights probability toward the leader; we sell the "
+           "grind mid-path, never the finish.",
+    "E7b": "Certainty hold: favourites in the 0.84-0.945 zone weeks from resolution tend to "
+           "grind up (favourites are on average underpriced); statistical edge, so the "
+           "kill-ladder discipline matters more than usual.",
     "P*": "Break-even hit-rate: a bracket gaining G% and dying at L% needs "
           "P* = L/(G+L) winners just to break even. Margin over P* is the whole edge.",
     "fill": "Touching a resting bid on paper does not mean it filled — queues need the "
@@ -92,7 +98,7 @@ def build(slot):
             return f"retro warns; forward decides (fwd n={nf}/30)"
         return f"gathering data (n={n}/30)"
 
-    eng_keys = ["E1", "E2", "E3", "E4", "E5", "E6", "E6b"]
+    eng_keys = ["E1", "E2", "E3", "E4", "E5", "E6", "E6b", "E7a", "E7b"]
     lines = []
 
     # ---- headline

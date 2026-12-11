@@ -112,6 +112,28 @@ def open_forward():
     for cand in e6a_cands[:3]:
         try_open(cand)
 
+    # E7a forward: leader accumulation in >=4-leg neg-risk fields
+    t7 = now - 7 * 86400
+    for ev, legs in list(ev_groups.items())[:14]:
+        if len(legs) < 4:
+            continue
+        hm = {}
+        for l in legs[:8]:
+            h = L.history(l["tokens"]["yes"], days=8, upto=now)
+            if len(h) >= 200:
+                hm[l["slug"]] = (l, h)
+        if len(hm) < 4:
+            continue
+        ordered = sorted(hm.values(), key=lambda x: -x[1][-1][1])
+        (lm, lh) = ordered[0]
+        second = ordered[1][1][-1][1]
+        mass_now = sum(h[-1][1] for _, h in hm.values())
+        p7 = [next((p for tt, p in reversed(h) if tt <= t7), None) for _, h in hm.values()]
+        mass_7d = sum(p for p in p7 if p is not None) if all(p7) else mass_now
+        cd, _ = engines.detect_E7a(lm, lh, now, {}, second, max(0.0, mass_7d - mass_now))
+        if cd:
+            try_open(cd)
+
     llm_calls = 0
     for i, m in enumerate(ms):
         hist = L.history(m["tokens"]["yes"], days=8, upto=now)
@@ -124,7 +146,7 @@ def open_forward():
                     try_open(cd)
                 elif rj and ("band" in rj or "wick" in rj):
                     rejected += 1
-        for eng in ("E3",):
+        for eng in ("E3", "E7b"):
             cd, _ = getattr(engines, f"detect_{eng}")(m, hist, now, {})
             if cd:
                 try_open(cd)
@@ -159,7 +181,8 @@ def evaluate_open():
     now = L.now_ts()
     closed = 0
     for r in open_rows:
-        h = L.history(r["token"], days=4, upto=now)
+        span_d = max(4, (now - r["open_ts"]) / 86400 + 1)
+        h = L.history(r["token"], days=span_d, upto=now)
         series = [(t, p) for t, p in h if t >= r["open_ts"]]
         res = simulate(r, series, "conservative", r["tick"])
         mark = series[-1][1] if series else None

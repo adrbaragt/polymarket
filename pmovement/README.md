@@ -18,6 +18,8 @@ all.** Runtime-parsed credentials, never stored or echoed: `~/.hermes/config.yam
 | E4 hazard decay | constant-rate events grind the rising side | ✓ | ✓ |
 | E5 wick snap-back | forced-flow sweeps revert to stable anchor | ✓ | ✓ + intraday via snapshots |
 | E6 Dutch book / term structure | arb convergence flows | E6b only (E6a needs past books) | ✓ |
+| E7a leader accumulation | shrinking neg-risk fields re-weight the leader (awards, nominations) | ✓ (field view) | ✓ |
+| E7b certainty hold | 0.84–0.945 favourites weeks out grind toward the 0.95 zone | ✓ | ✓ |
 
 ## Files
 
