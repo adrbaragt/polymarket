@@ -79,7 +79,7 @@ def gates_live(cand, bk):
 def detect_E4(m, hist_yes, now, bks=None, side="yes"):
     c = cfg()["engines"]["E4"]
     hist = side_series(hist_yes, side)
-    if len(hist) < 200:
+    if len(hist) < 200 * HIST_FACTOR:
         return None, "thin-history"
     st = px_stats(hist)
     px = hist[-1][1]
@@ -354,6 +354,10 @@ def detect_E6b(m_short, m_long, px_short, px_long, now):
 
 DETECTORS = {"E1": detect_E1, "E3": detect_E3, "E4": detect_E4, "E5": detect_E5}
 
+# Scaling factor for history-length thresholds: 1.0 for 5-min bar replay, 0.5 for
+# hourly-book datasets. Set before calling detectors when the cadence differs.
+HIST_FACTOR = 1.0
+
 
 # ------------------------------------------------- E7 slow certainty holds ---
 def detect_E7a(m, hist_yes, now, bks=None, second_px=0.0, rival_drop=0.0):
@@ -361,7 +365,7 @@ def detect_E7a(m, hist_yes, now, bks=None, second_px=0.0, rival_drop=0.0):
     leg after rivals' mass has been collapsing; sell the grind, never the finish."""
     c = cfg()["engines"]["E7a"]
     hist = hist_yes
-    if len(hist) < 200:
+    if len(hist) < 200 * HIST_FACTOR:
         return None, "thin-history"
     px = hist[-1][1]
     h_end = (m["end_ts"] - now) / 3600
@@ -395,7 +399,7 @@ def detect_E7b(m, hist_yes, now, bks=None):
     the drift, so recent quietness + positive slope are required."""
     c = cfg()["engines"]["E7b"]
     hist = hist_yes
-    if len(hist) < 200:
+    if len(hist) < 200 * HIST_FACTOR:
         return None, "thin-history"
     px = hist[-1][1]
     h_end = (m["end_ts"] - now) / 3600
