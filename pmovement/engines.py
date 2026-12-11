@@ -85,7 +85,10 @@ def detect_E4(m, hist_yes, now, bks=None, side="yes"):
         return None, "no-upward-drift"
     if st["r2"] < cfg()["gates"]["stability_min"]:
         return None, f"rough-path r2={st['r2']:.2f}"
-    if st["max_jump"] > c["jump_max"]:
+    # quietness must hold RECENTLY (last 48h): a step that printed four days ago
+    # does not poison today's grind, it only proves the market can step.
+    tail48 = [p for t, p in hist if t >= now - 48 * 3600]
+    if tail48 and max(abs(b - a) for a, b in zip(tail48, tail48[1:])) > c["jump_max"]:
         return None, "step-news-jump-in-window"
     entry = _maker_entry((bks or {}).get(side), m["tick"], px)
     eta_h = min(cfg()["gates"]["horizon_max_h"], max(24, h_end - 6))
