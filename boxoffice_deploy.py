@@ -32,7 +32,7 @@ DATA = "https://data-api.polymarket.com"
 CLOB = "https://clob.polymarket.com"
 FEIJ_COND = "0x97c0b1316b8d9ba677414e8a682948e7560c1af60fc239b085a68cc467c21f23"
 LUX_COND = "0xe47bf7ef4d5476dba1e9c920b82cfeb54157399f951fdc83ac7868d4896d1b51"
-FILLS_SINCE = 1765438800          # 2026-12-11 07:40 UTC
+FILLS_SINCE = 1796974800          # 2026-12-11 07:40 UTC
 SLEEVE_CAP = 225.0
 FILM_CAP = 75.0
 MIN_COST, MAX_COST = 0.95, 0.982
@@ -52,9 +52,9 @@ def env(path, key):
 
 
 def telegram(text):
-    he = os.path.expanduser("~/.hermes/.env")
+    he = os.path.expanduser("~/.config/opencode-telegram-bot/.env")  # Adrbarocbot (migrated 2026-12-11)
     token = env(he, "TELEGRAM_BOT_TOKEN")
-    chat = env(he, "TELEGRAM_HOME_CHANNEL") or env(he, "TELEGRAM_ALLOWED_USERS").split(",")[0]
+    chat = env(he, "TELEGRAM_ALLOWED_USER_ID") or env(he, "TELEGRAM_HOME_CHANNEL") or env(he, "TELEGRAM_ALLOWED_USERS").split(",")[0]
     data = urllib.parse.urlencode({"chat_id": chat, "text": text}).encode()
     req = urllib.request.Request(f"https://api.telegram.org/bot{token}/sendMessage", data=data)
     try:
@@ -76,20 +76,31 @@ def client():
 
 
 def realized_proceeds(funder):
-    """USDC received from our SELL fills on the two exit markets since order placement."""
+    """USDC received from our SELL fills on the two exit markets since order placement.
+    NOTE: v2 activity is cursor-paginated only — passing 'offset' returns an error
+    object (silently zero rows). Walk 'pagination.next_cursor' instead."""
     total = 0.0
-    off = 0
-    while off <= 400:
-        j = S.get(f"{DATA}/v2/activity", params={"user": funder, "type": "TRADE",
-                  "limit": 100, "offset": off}, timeout=40).json()
+    cursor = None
+    for _ in range(20):
+        params = {"user": funder, "type": "TRADE", "limit": 100}
+        if cursor:
+            params["cursor"] = cursor
+        try:
+            j = S.get(f"{DATA}/v2/activity", params=params, timeout=40).json()
+        except Exception:
+            break
         rows = j.get("data") or []
+        oldest = None
         for a in rows:
-            if (a.get("market") in (FEIJ_COND, LUX_COND) and str(a.get("side", "")).upper() == "SELL"
+            if (a.get("condition_id") in (FEIJ_COND, LUX_COND)
+                    and str(a.get("side", "")).upper() == "SELL"
                     and int(a.get("timestamp", 0)) >= FILLS_SINCE):
                 total += float(a.get("usdc_size") or a.get("usdcSize") or 0)
-        if len(rows) < 100 or (rows and min(int(a.get("timestamp", 0)) for a in rows) < FILLS_SINCE):
+            oldest = min(oldest or 1e18, int(a.get("timestamp", 0)))
+        pag = j.get("pagination") if isinstance(j.get("pagination"), dict) else {}
+        cursor = pag.get("next_cursor")
+        if not rows or not cursor or (oldest is not None and oldest < FILLS_SINCE):
             break
-        off += 100
     return total
 
 

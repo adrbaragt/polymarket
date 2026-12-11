@@ -5,7 +5,7 @@ Runs hourly. Tracks all open (resting) orders for the account in POLY_FUNDER;
 notifies on: new fills (partial or complete) and orders that disappear
 (filled-matched or cancelled). First run only seeds state (no spam).
 Reads POLY_PK/POLY_FUNDER from polymarket/.env and Telegram credentials from
-~/.hermes/.env. Secrets are never printed.
+~/.config/opencode-telegram-bot/.env (Adrbarocbot). Secrets are never printed.
 """
 import datetime as dt
 import json
@@ -16,7 +16,7 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATE = os.path.join(HERE, "order_watch_state.json")
 POLY_ENV = os.path.join(HERE, ".env")
-HERMES_ENV = os.path.expanduser("~/.hermes/.env")
+TG_ENV = os.path.expanduser("~/.config/opencode-telegram-bot/.env")  # Adrbarocbot (migrated 2026-12-11)
 
 
 def env(path, key, default=""):
@@ -31,8 +31,8 @@ def env(path, key, default=""):
 
 
 def telegram(text):
-    token = env(HERMES_ENV, "TELEGRAM_BOT_TOKEN")
-    chat = env(HERMES_ENV, "TELEGRAM_HOME_CHANNEL") or env(HERMES_ENV, "TELEGRAM_ALLOWED_USERS").split(",")[0]
+    token = env(TG_ENV, "TELEGRAM_BOT_TOKEN")
+    chat = env(TG_ENV, "TELEGRAM_ALLOWED_USER_ID") or env(TG_ENV, "TELEGRAM_HOME_CHANNEL") or env(TG_ENV, "TELEGRAM_ALLOWED_USERS").split(",")[0]
     if not token or not chat:
         print("no telegram credentials; notification not sent")
         return False

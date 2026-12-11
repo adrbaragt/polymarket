@@ -25,6 +25,7 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 POLY_ENV = os.path.join(HERE, ".env")
 HERMES_ENV = os.path.expanduser("~/.hermes/.env")
+TG_ENV = os.path.expanduser("~/.config/opencode-telegram-bot/.env")  # Adrbarocbot (migrated 2026-12-11; telegram only — HERMES_ENV stays for OpenRouter)
 GAMMA = "https://gamma-api.polymarket.com"
 CLOB = "https://clob.polymarket.com"
 DATA = "https://data-api.polymarket.com/v2"
@@ -309,8 +310,8 @@ def llm_review(payload):
 
 
 def telegram(text):
-    token = env(HERMES_ENV, "TELEGRAM_BOT_TOKEN")
-    chat = env(HERMES_ENV, "TELEGRAM_HOME_CHANNEL") or env(HERMES_ENV, "TELEGRAM_ALLOWED_USERS").split(",")[0]
+    token = env(TG_ENV, "TELEGRAM_BOT_TOKEN")
+    chat = env(TG_ENV, "TELEGRAM_ALLOWED_USER_ID") or env(TG_ENV, "TELEGRAM_HOME_CHANNEL") or env(TG_ENV, "TELEGRAM_ALLOWED_USERS").split(",")[0]
     data = urllib.parse.urlencode({"chat_id": chat, "text": text}).encode()
     req = urllib.request.Request(f"https://api.telegram.org/bot{token}/sendMessage", data=data)
     try:

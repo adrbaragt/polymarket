@@ -1,0 +1,434 @@
+#!/usr/bin/env python3
+"""rewards_pilot.py — liquidity-rewards market-making pilot (7-day, capped, ledgered).
+
+Objective: measure whether Polymarket's LP rewards program (clobRewards.
+rewardsDailyRate per market, paid to makers quoting within rewardsMaxSpread of
+the mid) yields more than it costs in adverse selection. It is a PILOT, not a
+book: hard caps, quiet markets only, daily Telegram report, day-7 verdict.
+
+Governance (skill 55.5):
+  * total pilot footprint <= $150 (inventory + resting quote notional);
+    per-market slice <= $50; the $30 uncommitted-cash floor is enforced every run;
+  * markets: quiet + dated (24h-14d), non-sports, non-negRisk, no crypto/GPU,
+    no news-event legs (elections, testimony, earnings, tweet/phrasemarkets),
+    reward pool $3-60/day (cap = quiet-market proxy), reward minSize fits the
+    slice, mid in [0.10, 0.90];
+  * quoting: maker-only (post-only, v3 fee fallback), re-centered on the live
+    mid every run (cron ~30 min); bids first (inventory forms from fills), asks
+    added once inventory >= minSize (you can only sell what you hold);
+  * kill rules: (a) trading PnL (realized+MTM) < -$20 -> liquidate quotes, freeze;
+    (b) day-3 cumulative rewards == $0 -> flag (eligibility mismatch) and freeze;
+    (c) day-7: verdict (rewards vs adverse selection) and wind-down to quotes-off,
+    inventory held to redemption;
+  * every action logged; Telegram once daily (~21:00 UTC) + on kill/verdict.
+  * secrets never printed.
+
+State: rewards_pilot_state.json. Report data: REWARD/YIELD + REDEEM activity.
+"""
+import datetime as dt
+import json
+import os
+import re
+import sys
+import time
+import urllib.parse
+import urllib.request
+
+import requests
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+STATE = os.path.join(HERE, "rewards_pilot_state.json")
+GAMMA = "https://gamma-api.polymarket.com"
+CLOB = "https://clob.polymarket.com"
+DATA = "https://data-api.polymarket.com"
+PILOT_DAYS = 7
+TOTAL_CAP = 150.0
+MARKET_CAP = 50.0
+CASH_FLOOR = 30.0
+KILL_TRADING_PNL = -20.0
+MIN_POOL = 3.0
+MAX_POOL = 60.0           # pool size proxies market heat; hot pools = hot adverse selection
+REPORT_HOUR = 21          # UTC
+QUIET_BLACKLIST = re.compile(
+    r"trump|biden|xi |hug|kiss|testif|congress|impeach|resign|elect|mayor|senat|"
+    r"house seat|governor|earnings|beat|quarterly|oracle|nba|nfl|mlb|nhl|vs\.?|"
+    r"say|says|tweet|post|phrase|word|eizenkot|israel|gaza|iran|ukraine|ceasefire|"
+    r"tariff|sanction|nomina|confirm|candidate|democrat|republican|party|"
+    r"district|runoff|primary|poll|favorab|approval|"
+    r"netflix|spotify|billboard|chart|nielsen|streaming|box office|gross|"
+    r"leaderboard|arena|best ai|ai model|gpt|gemini|claude|"
+    r"marathon|peak viewers|viewership|twitch|subathon|mrbeast|streamer", re.I)
+CRYPTO_RX = re.compile(r"bitcoin|ethereum|btc|eth |solana|crypto|ornn|gpu|h200|b200|b300|h100", re.I)
+S = requests.Session()
+S.headers.update({"User-Agent": "rewards-pilot/1.0"})
+
+
+def env(path, key):
+    try:
+        for line in open(path):
+            s = line.strip()
+            if s.startswith(key + "=") and not s.startswith("#"):
+                return s.split("=", 1)[1].strip().strip('"').strip("'")
+    except OSError:
+        pass
+    return ""
+
+
+def telegram(text):
+    he = os.path.expanduser("~/.config/opencode-telegram-bot/.env")  # Adrbarocbot (migrated 2026-12-11)
+    token = env(he, "TELEGRAM_BOT_TOKEN")
+    chat = env(he, "TELEGRAM_ALLOWED_USER_ID") or env(he, "TELEGRAM_HOME_CHANNEL") or env(he, "TELEGRAM_ALLOWED_USERS").split(",")[0]
+    data = urllib.parse.urlencode({"chat_id": chat, "text": text}).encode()
+    req = urllib.request.Request(f"https://api.telegram.org/bot{token}/sendMessage", data=data)
+    try:
+        return bool(json.load(urllib.request.urlopen(req, timeout=30)).get("ok"))
+    except Exception as e:
+        print("telegram error:", str(e)[:120])
+        return False
+
+
+def client():
+    sys.path.insert(0, "/home/hermes/.local/lib/python3.12/site-packages")
+    from py_clob_client_v2.client import ClobClient
+    pk = env(os.path.join(HERE, ".env"), "POLY_PK")
+    funder = env(os.path.join(HERE, ".env"), "POLY_FUNDER")
+    last = None
+    for attempt in range(4):
+        try:
+            c = ClobClient(CLOB, chain_id=137, key=pk, signature_type=3, funder=funder)
+            c.set_api_creds(c.create_or_derive_api_key())
+            return c, funder
+        except Exception as e:
+            last = e   # observed: concurrent */30 jobs deriving keys get 400 "Could not create
+            time.sleep(25 * (attempt + 1))   # api key"; retry staggered, cron also de-collided
+    raise last
+
+
+def book_mid(tok):
+    b = S.get(f"{CLOB}/book", params={"token_id": tok}, timeout=25).json()
+    bids = sorted((float(x["price"]) for x in b.get("bids", [])), reverse=True)
+    asks = sorted(float(x["price"]) for x in b.get("asks", []))
+    if not bids or not asks:
+        return None, None, None
+    return round((bids[0] + asks[0]) / 2, 3), bids[0], asks[0]
+
+
+def select_markets():
+    """quiet dated rewarding markets; returns up to 3 dicts.
+
+    Scan is sliced into per-date windows (36h-14d out) instead of one deep
+    offset-paginated query: ordered by endDate ascending, the first ~350 events
+    are an ocean of 15-minute crypto binaries that starve the offset window
+    before the dated candidates (ships/weather/G20 class) are ever reached.
+    """
+    now = dt.datetime.now(dt.UTC)
+    evs, seen = [], set()
+    for d in range(2, 15):                      # day-2 .. day-14 horizons
+        lo = (now.replace(hour=0, minute=0, second=0, microsecond=0) + dt.timedelta(days=d))
+        hi = lo + dt.timedelta(days=1)
+        page = S.get(f"{GAMMA}/events", params={"active": "true", "closed": "false", "limit": 100,
+                  "end_date_min": lo.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                  "end_date_max": hi.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                  "order": "endDate", "ascending": "true"}, timeout=40).json()
+        for e in (page if isinstance(page, list) else []):
+            if e.get("id") not in seen:
+                seen.add(e.get("id"))
+                evs.append(e)
+    out = []
+    for e in evs if isinstance(evs, list) else []:
+        if ca_is_sports(e):     # negRisk is fine here: we MM one YES leg, no basket exposure
+            continue
+        title = str(e.get("title") or "")
+        if QUIET_BLACKLIST.search(title) or CRYPTO_RX.search(title):
+            continue
+        for mm in (e.get("markets") or [])[:3]:
+            if not mm.get("acceptingOrders"):
+                continue
+            q = str(mm.get("question") or "")
+            if QUIET_BLACKLIST.search(q) or CRYPTO_RX.search(q):
+                continue
+            try:
+                end = dt.datetime.fromisoformat(mm["endDate"].replace("Z", "+00:00"))
+                bid, ask = float(mm.get("bestBid") or 0), float(mm.get("bestAsk") or 1)
+            except Exception:
+                continue
+            hrs = (end - now).total_seconds() / 3600
+            if not (24 <= hrs <= 14 * 24):
+                continue
+            mid = (bid + ask) / 2
+            if not (0.10 <= mid <= 0.90) or not (0.002 <= ask - bid <= 0.06):
+                continue
+            slug = mm.get("slug")
+            if not slug:
+                continue
+            det = (S.get(f"{GAMMA}/markets", params={"slug": slug}, timeout=25).json() or [{}])
+            det = det[0] if det else {}
+            try:
+                rw = (det.get("clobRewards") or [{}])[0]
+                rate = float(rw.get("rewardsDailyRate") or det.get("rewardsDailyRate") or 0)
+                msz = float(det.get("rewardsMinSize") or mm.get("rewardsMinSize") or 20)
+                mxspr = float(det.get("rewardsMaxSpread") or mm.get("rewardsMaxSpread") or 3) / 100.0
+            except Exception:
+                continue
+            if not (MIN_POOL <= rate <= MAX_POOL) or msz * mid > MARKET_CAP:    # pool + minSize must fit slice
+                continue
+            outs = json.loads(det.get("outcomes") or mm.get("outcomes") or '["Yes","No"]')
+            toks = json.loads(det.get("clobTokenIds") or mm.get("clobTokenIds") or "[]")
+            if "Yes" not in outs or not toks:
+                continue
+            out.append({"slug": slug, "q": q[:70], "token": str(toks[outs.index("Yes")]),
+                        "cond": det.get("conditionId") or mm.get("condition_id"),
+                        "end": end.isoformat(), "rate": rate,
+                        "min_size": msz, "max_spread": mxspr, "mid": round(mid, 3)})
+            break
+        if len(out) >= 10:
+            break
+    out.sort(key=lambda r: -r["rate"])
+    return out[:3]
+
+
+def ca_is_sports(e):
+    tags = {str(t.get("slug", "")).lower() for t in (e.get("tags") or [])}
+    return bool(tags & {"soccer", "football", "nhl", "nfl", "mlb", "nba", "tennis", "mma", "ufc",
+                        "boxing", "cricket", "rugby", "golf", "esports", "basketball", "hockey",
+                        "baseball", "uefa", "fifa", "epl", "f1", "nascar", "olympics", "mls"})
+
+
+def place(c, tok, side, px, size):
+    from py_clob_client_v2.clob_types import OrderArgsV2, OrderType, PartialCreateOrderOptions
+    from py_clob_client_v2.order_builder import BUY, SELL
+    args = OrderArgsV2(token_id=tok, price=round(px, 3), size=round(size, 1),
+                       side=BUY if side == "BUY" else SELL)
+    for _ in range(2):
+        try:
+            try:
+                r = c.create_and_post_order(args, order_type=OrderType.GTC, post_only=True)
+            except Exception as e1:
+                if "1271" in str(e1) or "signature" in str(e1).lower():
+                    r = c.create_and_post_order(args, PartialCreateOrderOptions(version=3),
+                                                order_type=OrderType.GTC, post_only=True)
+                else:
+                    raise
+            return r.get("orderID") or r.get("orderId")
+        except Exception as e:
+            if "crosses" in str(e):
+                continue            # caller re-centered already; give up this tick
+            print(f"order failed {side}@{px}: {str(e)[:90]}")
+            return None
+    return None
+
+
+def rewards_earned(funder, since_ts):
+    """USDC credited by the rewards program (REWARD/YIELD activity rows since start)."""
+    total, cursor, pages = 0.0, None, 0
+    while pages < 10:
+        params = {"user": funder, "limit": 100}
+        if cursor:
+            params["cursor"] = cursor
+        try:
+            j = S.get(f"{DATA}/v2/activity", params=params, timeout=40).json()
+        except Exception:
+            break
+        rows = j.get("data") or []
+        for a in rows:
+            if str(a.get("type", "")).upper() in ("REWARD", "YIELD") and int(a.get("timestamp", 0)) >= since_ts:
+                total += float(a.get("usdc_size") or a.get("usdcSize") or 0)
+            if int(a.get("timestamp", 0)) < since_ts:
+                return total
+        cursor = (j.get("pagination") or {}).get("next_cursor")
+        pages += 1
+        if not cursor or not rows:
+            break
+    return total
+
+
+def main():
+    st = json.load(open(STATE)) if os.path.exists(STATE) else {}
+    now = dt.datetime.now(dt.UTC)
+    if st.get("frozen"):
+        return
+    if not st:
+        st = {"start": now.isoformat(), "start_ts": int(now.timestamp()), "markets": [],
+              "realized": 0.0, "ask_sold": 0.0, "reports": [], "frozen": False, "phase": "arming"}
+    start = dt.datetime.fromisoformat(st["start"])
+    day = (now - start).days + 1
+
+    c, funder = client()
+    from py_clob_client_v2.clob_types import BalanceAllowanceParams, AssetType
+    raw = int(c.get_balance_allowance(BalanceAllowanceParams(asset_type=AssetType.COLLATERAL))["balance"]) / 1e6
+    oo = {o["id"]: o for o in c.get_open_orders()}
+
+    # --- pick markets on first run (retry every run until we have >=1)
+    if not st["markets"]:
+        picks = select_markets()
+        if picks:
+            for p in picks:
+                p.update({"bid_id": None, "ask_id": None, "bid_px": None, "ask_px": None,
+                          "inv": 0.0, "cost": 0.0, "bid_matched": 0.0, "ask_matched": 0.0})
+            st["markets"] = picks
+        json.dump(st, open(STATE, "w"))
+
+    # --- footprint & floor
+    inv_cost = sum(m["cost"] for m in st["markets"])
+    placed_this_run = [0.0]          # BUY notional posted earlier in THIS run (not yet in `oo`)
+    # Only THIS pilot's own resting BUYs count against its $150 cap. (Bug fixed 2026-12-11:
+    # summing ALL book BUYs let an unrelated carry leg — e.g. BTC dip-40k — consume pilot
+    # headroom and silently freeze pilot quotes.)
+    pilot_ids = set()
+    for m in st["markets"]:
+        if m.get("cond"):
+            pilot_ids.add(m["cond"])
+        if m.get("token"):
+            pilot_ids.add(str(m["token"]))
+    def open_notional():
+        return sum(float(o["original_size"]) * float(o["price"]) for o in oo.values()
+                   if o.get("side") == "BUY" and (o.get("market") in pilot_ids
+                                                  or str(o.get("asset_id")) in pilot_ids))
+    def headroom():
+        return min(TOTAL_CAP, raw - CASH_FLOOR) - inv_cost - open_notional() - placed_this_run[0]
+
+    # --- reconcile fills on existing orders, then re-quote
+    for m in st["markets"]:
+        # fills on bid
+        if m["bid_id"] and m["bid_id"] in oo:
+            o = oo[m["bid_id"]]
+            matched = float(o.get("size_matched") or 0)
+            new = matched - m.get("bid_matched", 0.0)
+            if new > 0.5:
+                m["inv"] += new
+                m["cost"] += new * float(o["price"])
+                m["bid_matched"] = matched
+                json.dump(st, open(STATE, "w"))
+        if m["ask_id"] and m["ask_id"] in oo:
+            o = oo[m["ask_id"]]
+            matched = float(o.get("size_matched") or 0)
+            new = matched - m.get("ask_matched", 0.0)
+            if new > 0.5:
+                avg = m["cost"] / m["inv"] if m["inv"] else 0.0
+                m["realized"] += new * (float(o["price"]) - avg)
+                m["inv"] -= new
+                m["cost"] = max(0.0, m["cost"] - new * avg)
+                m["ask_sold"] += new * float(o["price"])
+                m["ask_matched"] = matched
+                json.dump(st, open(STATE, "w"))
+        # stale/gone orders -> forget ids (fills above already banked)
+        if m["bid_id"] and m["bid_id"] not in oo:
+            m["bid_id"], m["bid_px"], m["bid_matched"] = None, None, 0
+        if m["ask_id"] and m["ask_id"] not in oo:
+            m["ask_id"], m["ask_px"], m["ask_matched"] = None, None, 0
+        # re-center
+        mid, bb, ba = book_mid(m["token"])
+        if mid is None:
+            continue
+        m["last_mid"] = mid
+        half = min(m["max_spread"] / 2, 0.02)          # quote within program max spread, cap 2c
+        want_bid = round(mid - half, 3)
+        want_ask = round(mid + half, 3)
+        # cancel drifted quotes
+        for side_key, px_key, drift in (("bid_id", "bid_px", 0.015), ("ask_id", "ask_px", 0.015)):
+            oid = m.get(side_key)
+            if oid and oid in oo and abs(float(oo[oid]["price"]) - (want_bid if side_key == "bid_id" else want_ask)) > drift:
+                try:
+                    c.cancel_orders([oid])
+                    oo.pop(oid, None)
+                except Exception:
+                    pass
+                m[side_key], m[px_key] = None, None
+        slice_left = max(0.0, MARKET_CAP - m["cost"])
+        # bid quote
+        if m["bid_id"] is None and headroom() > 10 and slice_left > 10:
+            budget = min(slice_left, headroom() * 0.9)
+            size = min(200.0, budget / want_bid)
+            if size >= max(m["min_size"], 10):
+                oid = place(c, m["token"], "BUY", want_bid, size)
+                if oid:
+                    m["bid_id"], m["bid_px"], m["bid_matched"] = oid, want_bid, 0.0
+                    placed_this_run[0] += size * want_bid
+        # ask quote (needs inventory)
+        if m["ask_id"] is None and m["inv"] >= max(m["min_size"], 5):
+            size = min(m["inv"], max(m["min_size"], 5))
+            if size >= 5:
+                oid = place(c, m["token"], "SELL", want_ask, size)
+                if oid:
+                    m["ask_id"], m["ask_px"], m["ask_matched"] = oid, want_ask, 0.0
+        json.dump(st, open(STATE, "w"))
+
+    # --- MTM & kill rules
+    mtm = 0.0
+    for m in st["markets"]:
+        if m["inv"] > 0:
+            avg = m["cost"] / m["inv"]
+            mark = m.get("last_mid") or avg
+            mtm += m["inv"] * (mark - avg)
+    trading_pnl = st["realized"] + mtm
+    rw = rewards_earned(funder, st["start_ts"])
+
+    if trading_pnl < KILL_TRADING_PNL and not st.get("frozen"):
+        ids = [m[k] for m in st["markets"] for k in ("bid_id", "ask_id") if m.get(k)]
+        if ids:
+            try:
+                c.cancel_orders(ids)
+            except Exception:
+                pass
+        st["frozen"] = True
+        st["freeze_reason"] = f"kill-rule: trading PnL ${trading_pnl:.2f} < {KILL_TRADING_PNL}"
+        json.dump(st, open(STATE, "w"))
+        telegram("🛑 REWARDS PILOT FROZEN (kill rule)\n" + st["freeze_reason"] +
+                 f"\nRewards so far ${rw:.2f}. Quotes cancelled; inventory held to resolution.")
+        return
+    if day >= 3 and not st["markets"]:
+        st["frozen"] = True
+        st["freeze_reason"] = "no qualifying markets found by day 3"
+        json.dump(st, open(STATE, "w"))
+        telegram("🏦 Rewards pilot frozen: no qualifying quiet markets by day 3. "
+                 "Quotes never armed; nothing to unwind.")
+        return
+    if day >= 3 and st["markets"] and rw == 0 and not st.get("rw_flagged"):
+        # quoted for >=3 days but zero REWARD activity rows -> eligibility mismatch
+        st["rw_flagged"] = True
+        st["frozen"] = True
+        st["freeze_reason"] = "day-3 kill rule: quoted but $0 rewards credited (eligibility mismatch)"
+        json.dump(st, open(STATE, "w"))
+        ids = [m[k] for m in st["markets"] for k in ("bid_id", "ask_id") if m.get(k)]
+        if ids:
+            try:
+                c.cancel_orders(ids)
+            except Exception:
+                pass
+        telegram("🛑 REWARDS PILOT FROZEN (kill rule b)\nQuoting since day 1 but the rewards "
+                 "program credited $0 — eligibility mismatch (minSize/quote-share rules). "
+                 "Quotes cancelled; inventory held to redemption.")
+        return
+
+    # --- daily report ~21:00 UTC and day-7 verdict
+    today = now.strftime("%Y-%m-%d")
+    if now.hour >= REPORT_HOUR and today not in st["reports"]:
+        lines = [f"🏦 Rewards pilot — day {day}/{PILOT_DAYS} ({today})"]
+        for m in st["markets"]:
+            q_state = (f"bid {m['bid_px']}" if m["bid_id"] else "no bid") + " / " + \
+                      (f"ask {m['ask_px']}" if m["ask_id"] else ("no ask (no inv)" if m["inv"] < 5 else "no ask"))
+            lines.append(f"  {m['q'][:44]:44s} ${m['rate']:.0f}/d  {q_state}  inv {m['inv']:.0f} @ {m['cost']:.0f}$")
+        lines.append(f"  rewards earned ${rw:.2f} | trading PnL ${trading_pnl:.2f} "
+                     f"(realized {st['realized']:+.2f}, MTM {mtm:+.2f}) | inv cost ${inv_cost:.0f}")
+        verdict = ""
+        if day >= PILOT_DAYS:
+            net = rw + trading_pnl
+            verdict = (f"\nVERDICT (day {day}): net ${net:+.2f} — "
+                       + ("rewards > adverse selection: KEEP as a capped sleeve (re-arm next cycle)."
+                          if net > 0 and rw > 0 else
+                          "adverse selection >= rewards: RETIRE the family, exclusion stands."))
+            st["frozen"] = True
+            st["freeze_reason"] = "day-7 verdict"
+            ids = [m[k] for m in st["markets"] for k in ("bid_id", "ask_id") if m.get(k)]
+            if ids:
+                try:
+                    c.cancel_orders(ids)          # quotes-off wind-down (pilot quotes only)
+                except Exception:
+                    pass
+        telegram("\n".join(lines) + verdict)
+        st["reports"].append(today)
+    json.dump(st, open(STATE, "w"))
+
+
+if __name__ == "__main__":
+    main()

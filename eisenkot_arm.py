@@ -21,7 +21,7 @@ import datetime as dt
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATE = os.path.join(HERE, "eisenkot_arm_state.json")
 POLY_ENV = os.path.join(HERE, ".env")
-HERMES_ENV = os.path.expanduser("~/.hermes/.env")
+TG_ENV = os.path.expanduser("~/.config/opencode-telegram-bot/.env")  # Adrbarocbot (migrated 2026-12-11; script currently DISABLED in cron)
 
 FED_SLUG = "will-the-fed-increase-interest-rates-by-25-bps-after-the-december-2026-meeting-20260729232808636"
 EIS_SLUG = "will-gadi-eizenkot-be-the-next-prime-minister-of-israel"
@@ -40,8 +40,8 @@ def env(path, key, default=""):
 
 
 def telegram(text):
-    token = env(HERMES_ENV, "TELEGRAM_BOT_TOKEN")
-    chat = env(HERMES_ENV, "TELEGRAM_HOME_CHANNEL") or env(HERMES_ENV, "TELEGRAM_ALLOWED_USERS").split(",")[0]
+    token = env(TG_ENV, "TELEGRAM_BOT_TOKEN")
+    chat = env(TG_ENV, "TELEGRAM_ALLOWED_USER_ID") or env(TG_ENV, "TELEGRAM_HOME_CHANNEL") or env(TG_ENV, "TELEGRAM_ALLOWED_USERS").split(",")[0]
     data = urllib.parse.urlencode({"chat_id": chat, "text": text}).encode()
     req = urllib.request.Request(f"https://api.telegram.org/bot{token}/sendMessage", data=data)
     try:

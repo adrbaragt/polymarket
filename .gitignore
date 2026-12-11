@@ -26,3 +26,9 @@ pmovement/last_run.json
 pmovement/spot_prev.json
 pmovement/crontab_backup_*.txt
 pmovement/out/
+
+# new pilot/leg runtime state (code tracked, state not)
+bo_deploy_state.json
+rewards_pilot_state.json
+btc_dip40_leg.json
+suez290_leg.json
