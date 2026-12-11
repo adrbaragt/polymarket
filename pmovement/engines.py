@@ -411,8 +411,8 @@ def detect_E7b(m, hist_yes, now, bks=None):
         return None, "recent-step-instability"
     tick = m["tick"]
     entry = _maker_entry((bks or {}).get("yes"), tick, px)
-    target = entry + max(3 * tick, entry * c["target_rel"])
-    kill = entry - max(6 * tick, entry * c["kill_rel"])
+    target = entry + max(4 * tick, entry * c["target_rel"])
+    kill = entry - max(4 * tick, entry * c["kill_rel"])
     drift_h = (target - entry) / max(st["slope_hr"], 1e-9)
     eta_h = min(336, max(48, drift_h))
     return _cand("E7b", m, "yes", tick, now, entry, target, kill,

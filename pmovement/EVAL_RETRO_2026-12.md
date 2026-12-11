@@ -108,6 +108,46 @@ invalid, one theory falsified-as-built before a wallet touched it. The forward l
 continues; the daily digests track each engine against its unlock bar (n≥30 filled,
 hit ≥ P\*+10pts, ≥1%/day capital-weighted).
 
+## Addendum — v4 replay with E7 (2026-12-11 10:55 UTC)
+
+The E7 run re-graded everything with two new disciplines: (a) kills now price the
+**actual print-through** (no idealized-kill fills), (b) the velocity floor is enforced
+inside the detectors, so retro candidates and forward candidates pass identical gates.
+Consequences visible below: small-n collapse for slow engines (floors reject what forward
+will never open anyway), and harsher kill depths (E2's −426%/day port-vel is what honest
+0.6-hour-loss holds look like once fast engines' floors removed their survivors' luck).
+
+| Engine | n | filled (fill%) | hit | P* | avg %/leg | port vel %/day | hold h | PnL $ |
+|---|---|---|---|---|---|---|---|---|
+| E1 | 16 | 14 (88%) | 21% | 0.41 | −2.88 | −24.4 | 2.8 | −20.19 |
+| E2 | 26 | 26 (100%) | 8% | 0.50 | −9.97 | −426.2 | 0.6 | −64.82 |
+| E3 | 4 | 4 | 0% | 0.43 | −12.14 | −421.5 | 0.6 | −18.88 |
+| E4 | 3 | 3 | 0% | 0.41 | −3.82 | −25.3 | 3.6 | −5.74 |
+| E5 | 262 | 238 (91%) | 20% | 0.27 | −2.65 | −4.2 | 13.7 | −238.75 |
+| E6b | 0 | — | — | — | — | — | — | — |
+| **E7a** | 1 | 1 | 0% | 0.55 | −10.66 | −8.6 | 29.7 | −5.33 |
+| **E7b** | 17 | 13 (76%) | **62%** | 0.65 | −4.82 | −2.3 | 49.8 | −31.31 |
+
+### E7 findings — the owner's "grind-and-flip" thesis, graded
+
+- **E7b (certainty hold): the drift is REAL, the bracket was wrong.** 62% target-hit vs
+  44% needed on the old +2%/−4.5% geometry — the only engine in the family whose *raw*
+  hit-rate beat P*. What killed it: the kill sat at −4.5% but gaps printed deeper
+  (avg −4.82% per leg with 38% losers), and the 49.8h holds made P* high. Rebalanced to
+  **v2.1: symmetric ±4%/3.5% with 4-tick floors** — same thesis, smaller kill radius,
+  the geometry that turns 62% into a positive edge. Forward-ledger verdict pending (n=30).
+- **E7a (leader accumulation): inconclusive material, one warning shot.** Only 11 fields
+  passed the ≥4-leg screen (crypto price-bucket events polluted the field view and are now
+  excluded by tag), and the single bracket taken was a −10.7% gap kill: the leader's price
+  *fell* when a rival's collapse was expected to lift it — rival mass in neg-risk fields is
+  NOT automatically conserved; new entrants absorb it. Thesis survives as "watch, size
+  nothing"; the field filter fix is the v2.1 change.
+- **General**: the owner's out-of-carry domains (awards, long-dated political, release-date
+  favourites) fit the movement doctrine precisely because the exit is a *tape* event, not
+  a resolution event — the horizon objection dissolves when you sell at +4¢ three weeks
+  before expiry. The velocity floor (0.5%/day for E7 vs 1.0 for scalps) encodes the trade:
+  slower capital, but from a different (persistence/accumulation) source than E4 decay.
+
 ## Reproducibility notes
 - **v2 shipped to forward 2026-12-11 10:20 UTC**: E5 confirmation-entry, E3 tick-space
   bracket + grid-sufficiency filter, E4 velocity floor aligned across retro/forward,

@@ -112,10 +112,12 @@ def open_forward():
     for cand in e6a_cands[:3]:
         try_open(cand)
 
-    # E7a forward: leader accumulation in >=4-leg neg-risk fields
+    # E7a forward: leader accumulation in >=4-leg neg-risk fields (leaderboards only,
+    # not crypto price buckets)
+    CRYPTO_TAGS = {"bitcoin", "ethereum", "solana", "xrp", "crypto", "dogecoin"}
     t7 = now - 7 * 86400
     for ev, legs in list(ev_groups.items())[:14]:
-        if len(legs) < 4:
+        if len(legs) < 4 or set(legs[0]["tags"]) & CRYPTO_TAGS:
             continue
         hm = {}
         for l in legs[:8]:

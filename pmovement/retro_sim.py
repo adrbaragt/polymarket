@@ -125,7 +125,8 @@ def main():
     # ladders are nested, not competitive — dominance math would be meaningless)
     fields = {}
     for slug, m in by_slug.items():
-        if m["neg_risk"]:
+        if m["neg_risk"] and not (set(m["tags"]) & {"bitcoin", "ethereum", "solana", "xrp",
+                                                    "crypto", "dogecoin", "solana-price"}):
             fields.setdefault(m["event"], []).append(slug)
     fields = {k: v for k, v in fields.items() if len(v) >= 4}
     print(f"[retro] E7a fields (>=4 listed legs): {len(fields)}")
