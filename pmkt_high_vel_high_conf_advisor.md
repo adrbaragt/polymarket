@@ -1,5 +1,5 @@
 ---
-name: pmkt_high_vel_hig_conf_advisor
+name: pmkt_high_vel_high_conf_advisor
 description: Advisor governance for a small (~$1.5k) live Polymarket book run for maximum return via high-velocity, low-risk carry bets. Use this skill whenever advising on, scanning for, sizing, executing, or reviewing Polymarket carry/deploy decisions for this account. Encodes the rules, policies, and measured findings hardened in Dec-2026.
 ---
 
