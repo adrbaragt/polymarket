@@ -30,6 +30,7 @@ all.** Runtime-parsed credentials, never stored or echoed: `~/.hermes/config.yam
 - `retro_sim.py` — 30-day replay → `out/retro_results.json` (the E4/E5 evaluation + priors)
 - `election_backtest.py` — exact-maker-book grading on the elections collector DB (weekly cron, Sun 05:10 UTC)
 - `e6a_basket_sim.py` — full Dutch-book basket sim (all-leg maker fills, completion accounting, winner-in/out decomposition) → `out/e6a_results.json`
+- `trajectory_lab.py` / `trajectory_stage2.py` — trajectory pattern mining + maker-execution grading (see `TRAJECTORIES_2026-12.md`)
 - `scan_daily.py` — forward scanner: opens brackets under live books, evaluates open ones
 - `quote_watch.py` — 10-min loop: crypto book snapshots, E2/E5-intraday opens, close checks
 - `report.py` — morning/evening HTML digest via SMTP (owner chose email-only)
