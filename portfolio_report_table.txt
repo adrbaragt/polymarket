@@ -1,0 +1,139 @@
+fetching activity ...
+  352 rows
+fetching open positions ...
+  19 open
+fetching P/L curve ...
+  3093 points
+chain:
+  chain scan blocks 98,756,599..98,761,541 ....
+
+===================================================================================================================================
+Position                                             Side      Paid     Sold   Redeem     Mark    Gained       P/L        %  Status
+-----------------------------------------------------------------------------------------------------------------------------------
+Will the Democrats win the Mississippi Senate rac... Yes     505.03   552.30     0.00     0.00    552.30    +47.27    +9.4%  CLOSED
+Will Alberto Núñez Feijóo be the next Prime Minis... Yes     408.64     0.00     0.00   409.71    409.71     +1.07    +0.3%  OPEN
+Will the Democrats win the Kansas governor race i... Yes     336.40   344.40     0.00     0.00    344.40     +7.99    +2.4%  CLOSED
+Will Christopher Luxon be the next Prime Minister... Yes     336.15   118.02     0.00   245.97    363.99    +27.84    +8.3%  OPEN
+Will Mary Peltola win the Alaska Senate race in 2... Yes     301.19   325.40     0.00     0.00    325.40    +24.22    +8.0%  CLOSED
+Will National Party win the most seats in the New... Yes     267.06   284.69     0.00     0.00    284.69    +17.62    +6.6%  CLOSED
+Israel x Iran ceasefire continues through Novembe... Yes     224.00     0.00   233.12     0.00    233.12     +9.12    +4.1%  CLOSED
+Will Gadi Eizenkot be the next Prime Minister of ... Yes     209.89   119.33     0.00    95.49    214.82     +4.93    +2.4%  OPEN
+Will Republicans lose the Alaska, Iowa, Kansas, M... Yes     201.11   229.71     0.00     0.00    229.71    +28.61   +14.2%  CLOSED
+Will Labour Party win the popular vote in the 202... Yes     200.35    99.77   104.60     0.00    204.37     +4.02    +2.0%  CLOSED
+Will the Democrats win the Wisconsin governor rac... Yes     198.54     0.00   237.40     0.00    237.40    +38.86   +19.6%  CLOSED
+Will the Fed increase interest rates by 25 bps af... Yes     195.05     0.00     0.00   201.90    201.90     +6.85    +3.5%  OPEN
+Will Marco Chiesa win the Swiss Federal Council b... Yes     175.10     0.00   200.00     0.00    200.00    +24.90   +14.2%  CLOSED
+Will Howard Lutnick leave the Trump administratio... Yes     128.15    53.67     0.00     0.00     53.67    -74.47   -58.1%  CLOSED
+Jensen Huang announced resignation or removal by ... Yes     120.16     0.00   152.71     0.00    152.71    +32.55   +27.1%  CLOSED
+Will Anthropic's initial public offering occur in... Yes     112.00     0.00   126.18     0.00    126.18    +14.18   +12.7%  CLOSED
+Will Lee Fairclough win the 2026 Ontario Liberal ... Yes     109.53     0.00     0.00     0.00      0.00   -109.53  -100.0%  RESOLVED-0
+Will PP win the most seats in Huelva in the 2026 ... Yes     107.37     0.00   156.95     0.00    156.95    +49.57   +46.2%  CLOSED
+Will Johnny Chiang win the next Taichung Mayor el... Yes     101.00     0.00     0.00     0.00      0.00   -101.00  -100.0%  RESOLVED-0
+Will Lai Jui-lung win the next Kaohsiung Mayor el... Yes     100.80     0.00   119.05     0.00    119.05    +18.25   +18.1%  CLOSED
+Will Yu Shu-chen win the next Hualien County Magi... Yes     100.76     0.00     0.00   110.97    110.97    +10.21   +10.1%  OPEN
+Will the Republicans win the Mississippi Senate r... No      100.71   120.52     0.00     0.00    120.52    +19.81   +19.7%  CLOSED
+Will Wu Hsiu-hua win the next Taitung County Magi... Yes     100.60     0.00   113.72     0.00    113.72    +13.12   +13.0%  CLOSED
+Will Wang Mei-hui win the next Chiayi City Mayor ... Yes     100.51     0.00   111.44     0.00    111.44    +10.93   +10.9%  CLOSED
+Will the Republicans win the Florida Senate race ... Yes     100.48     0.00   113.64     0.00    113.64    +13.16   +13.1%  CLOSED
+Will PP win the most seats in Asturias in the 202... Yes     100.41     0.00   111.31     0.00    111.31    +10.91   +10.9%  CLOSED
+Trump declares election interference national eme... No      100.32   105.19     0.00     0.00    105.19     +4.87    +4.9%  CLOSED
+Will the Republican Party hold exactly 44 Senate ... Yes     100.22   103.27     0.00     0.00    103.27     +3.06    +3.1%  CLOSED
+Israel x Iran ceasefire continues through Decembe... Yes     100.00     0.00     0.00   106.24    106.24     +6.24    +6.2%  OPEN
+Will Jonathan Kreiss-Tomkins win the 2026 Alaska ... Yes     100.00   115.15     0.00     0.00    115.15    +15.15   +15.1%  CLOSED
+Israel election: will Likud lose seats?              Yes     100.00     0.00   102.15     0.00    102.15     +2.15    +2.1%  CLOSED
+Will the Democrats win the Iowa governor race in ... Yes     100.00     0.00   113.64     0.00    113.64    +13.64   +13.6%  CLOSED
+Will the Republicans win the Ohio governor race i... No      100.00     0.00   120.48     0.00    120.48    +20.48   +20.5%  CLOSED
+Will the Republicans win the Texas governor race ... Yes     100.00     0.00     0.00     0.00      0.00   -100.00  -100.0%  RESOLVED-0
+Will the Democrats win the Michigan governor race... Yes     100.00     0.00   105.94     0.00    105.94     +5.94    +5.9%  CLOSED
+Will the Republicans win the Florida governor rac... Yes     100.00     0.00   120.48     0.00    120.48    +20.48   +20.5%  CLOSED
+Will the Democrats win the Oregon governor race i... Yes     100.00     0.00   117.65     0.00    117.65    +17.65   +17.6%  CLOSED
+Will the Democrats win the Arizona governor race ... Yes     100.00     0.00   108.60     0.00    108.60     +8.60    +8.6%  CLOSED
+US x Iran ceasefire continues through October 24?    Yes     100.00   101.53     0.00     0.00    101.53     +1.53    +1.5%  CLOSED
+Will the average Ornn H200 rental price in Decemb... Yes      94.00    95.50     0.00     0.00     95.50     +1.50    +1.6%  CLOSED
+Israel x Iran ceasefire continues through Decembe... Yes      93.00    99.70     0.00     0.00     99.70     +6.70    +7.2%  CLOSED
+Will Republicans win Alaska, and lose Iowa, Kansa... No       92.27    97.49     0.00     0.00     97.49     +5.22    +5.7%  CLOSED
+US-Iran Final Nuclear Deal by December 31, 2026?     No       91.00     0.00     0.00    95.31     95.31     +4.31    +4.7%  OPEN
+Will annual inflation be 3.2% or less in October?    No       90.16     0.00    93.38     0.00     93.38     +3.22    +3.6%  CLOSED
+Will the Republican Party hold 47 or fewer Senate... Yes      87.02     0.00    87.53     0.00     87.53     +0.50    +0.6%  CLOSED
+Will PP win the Ceuta seat in the 2026 Spanish ge... Yes      72.53     0.00    88.18     0.00     88.18    +15.65   +21.6%  CLOSED
+Will José Maria Neves win the Cape Verde presiden... Yes      69.07     0.00    70.70     0.00     70.70     +1.64    +2.4%  CLOSED
+Israel x Iran ceasefire continues through Novembe... Yes      53.00    58.05     0.00     0.00     58.05     +5.05    +9.5%  CLOSED
+US x Iran effective ceasefire continues through N... Yes      50.00     0.00    52.08     0.00     52.08     +2.08    +4.2%  CLOSED
+Will the Republican Party win the LA-05 House seat?  Yes      49.10     0.00     0.00    48.45     48.45     -0.65    -1.3%  OPEN
+US x Iran ceasefire continues through October 28?    Yes      49.00     0.00    51.83     0.00     51.83     +2.83    +5.8%  CLOSED
+Will the Bank of Brazil make no change to the tar... Yes      41.50     0.00     0.00    41.45     41.45     -0.04    -0.1%  OPEN
+Will Ethereum dip to $900 December 7-13?             No       40.55     0.00     0.00    40.57     40.57     +0.02    +0.1%  OPEN
+Will Bitcoin dip to $34,000 December 7-13?           No       40.38     0.00     0.00    40.36     40.36     -0.02    -0.1%  OPEN
+Will Lionel Messi win the 2026 Ballon d'Or?          No       30.02     0.00    30.52     0.00     30.52     +0.50    +1.7%  CLOSED
+Will Likud win 30-34 seats in the 2026 Israeli le... No       30.00     0.00    31.91     0.00     31.91     +1.91    +6.4%  CLOSED
+Will the Democratic Party control the Senate afte... Yes      27.71     0.00    46.50     0.00     46.50    +18.79   +67.8%  CLOSED
+Bitcoin Up or Down - August 22, 10:50AM-10:55AM ET   Down     25.59     0.00     0.00     0.00      0.00    -25.59  -100.0%  CLOSED
+Will Joy O'Donnell win the 2026 Brantford—Brant S... Yes      24.53     0.00    30.00     0.00     30.00     +5.47   +22.3%  CLOSED
+Will Zoran Janković win the 2026 Ljubljana mayora... Yes      22.14     0.00     0.00     0.00      0.00    -22.14  -100.0%  RESOLVED-0
+Bitcoin Up or Down - August 2, 6:20PM-6:25PM ET      Up       20.77     0.00     7.43     0.00      7.43    -13.34   -64.2%  CLOSED
+Will the average Ornn B200 rental price in Decemb... No       20.75     0.00     0.00    21.12     21.12     +0.38    +1.8%  OPEN
+Will Wang Chung-ming win the next Lienchiang Coun... Yes      20.13     0.00    22.99     0.00     22.99     +2.86   +14.2%  CLOSED
+US x Iran ceasefire continues through October 7?     Yes      20.00     0.00    23.81     0.00     23.81     +3.81   +19.0%  CLOSED
+2026 Balance of Power: D Senate, D House             Yes      19.06     0.00    28.85     0.00     28.85     +9.79   +51.4%  CLOSED
+Will the average Ornn B200 rental price in Decemb... Yes      18.60     0.00     0.00    18.90     18.90     +0.30    +1.6%  OPEN
+Bitcoin Up or Down - August 20, 3:30PM-3:35PM ET     Down     15.77     0.00    56.19     0.00     56.19    +40.43  +256.4%  CLOSED
+Bitcoin Up or Down - August 22, 4:10PM-4:15PM ET     Up       15.23     0.00     0.00     0.00      0.00    -15.23  -100.0%  RESOLVED-0
+Bitcoin Up or Down - August 22, 3:50PM-3:55PM ET     Up       15.16     0.00    17.65     0.00     17.65     +2.49   +16.5%  CLOSED
+Will the Safeguarding Swiss neutrality (neutralit... No       15.03     0.00    15.80     0.00     15.80     +0.77    +5.1%  CLOSED
+Will the U.S. invade Iran before 2027?               No       15.00    15.18     0.00     0.00     15.18     +0.18    +1.2%  CLOSED
+Will Luiz Inácio Lula da Silva win the second rou... Yes      14.00     0.00    14.08     0.00     14.08     +0.08    +0.6%  CLOSED
+US x Iran ceasefire continues through October 12?    Yes      14.00     0.00    14.43     0.00     14.43     +0.43    +3.1%  CLOSED
+Will the Fed increase interest rates by 25 bps af... Yes      12.07     0.00    13.64     0.00     13.64     +1.56   +13.0%  CLOSED
+Will the price of Bitcoin be above $72,000 on Aug... Yes      10.21     0.00    14.16     0.00     14.16     +3.96   +38.8%  CLOSED
+Will Harry Kane win the 2026 Ballon d'Or?            Yes      10.07     0.00    13.11     0.00     13.11     +3.04   +30.1%  CLOSED
+2026 Balance of Power: R Senate, R House             No       10.03     9.89     0.00     0.00      9.89     -0.14    -1.4%  CLOSED
+Will the For safe food – through strengthening su... No       10.00     0.00    10.12     0.00     10.12     +0.12    +1.2%  CLOSED
+Nothing Ever Happens: August                         Noth     10.00    11.41     0.00     0.00     11.41     +1.41   +14.1%  CLOSED
+Moody's or S&P downgrades France by October 31, 2... No       10.00     0.00    10.10     0.00     10.10     +0.10    +1.0%  CLOSED
+Will the Democrats win the Ohio governor race in ... Yes       9.90     0.00    11.93     0.00     11.93     +2.03   +20.5%  CLOSED
+US x Iran ceasefire continues through October 18?    Yes       9.40     0.00     9.79     0.00      9.79     +0.39    +4.1%  CLOSED
+Will the average Ornn H200 rental price in Decemb... No        8.40     0.00     0.00     2.85      2.85     -5.55   -66.1%  OPEN
+Will the average Ornn B300 rental price in Decemb... No        8.20     0.00     0.00     7.70      7.70     -0.50    -6.1%  OPEN
+Will the Democrats win the Texas Senate race in 2... Yes       6.09     0.00     9.52     0.00      9.52     +3.44   +56.4%  CLOSED
+Will Thomas Aeschi win the Swiss Federal Council ... Yes       5.89     2.41     0.00     0.00      2.41     -3.48   -59.1%  CLOSED
+Bitcoin Up or Down - August 22, 4:05PM-4:10PM ET     Down      5.27     0.00     0.00     0.00      0.00     -5.27  -100.0%  RESOLVED-0
+Bitcoin Up or Down - August 22, 12:00PM-12:05PM ET   Up        5.19     0.00    11.11     0.00     11.11     +5.92  +114.0%  CLOSED
+Bitcoin Up or Down - August 22, 1:45PM-1:50PM ET     Down      5.19     0.00     0.00     0.00      0.00     -5.19  -100.0%  RESOLVED-0
+Bitcoin Up or Down - August 22, 11:10AM-11:15AM ET   Down      5.16     0.00     9.43     0.00      9.43     +4.27   +82.7%  CLOSED
+Bitcoin Up or Down - August 2, 6:20PM-6:25PM ET      Down      5.15     0.00     8.91     0.00      8.91     +3.76   +72.9%  CLOSED
+Fed rate hike in 2026?                               Yes       5.08     6.97     0.00     0.00      6.97     +1.89   +37.1%  CLOSED
+Will there be no change in Fed interest rates aft... Yes       5.08     0.00     0.00     0.00      0.00     -5.08  -100.0%  CLOSED
+Will Trump meet with Vladimir Putin in 2026?         No        5.08     0.00     0.00     0.00      0.00     -5.08  -100.0%  RESOLVED-0
+Bitcoin Up or Down - August 22, 3:20PM-3:25PM ET     Down      5.07     0.00     6.17     0.00      6.17     +1.11   +21.8%  CLOSED
+Will the Democrats win the Michigan Senate race i... Yes       5.06     0.00     7.04     0.00      7.04     +1.98   +39.2%  CLOSED
+Bitcoin Up or Down - August 20, 3:25PM-3:30PM ET     Down      5.05     0.00     0.00     0.00      0.00     -5.05  -100.0%  RESOLVED-0
+Will there be no change in Fed interest rates aft... Yes       5.04     0.00     5.88     0.00      5.88     +0.84   +16.8%  CLOSED
+Will Trump meet with Pope Leo XIV in 2026?           No        5.02     4.98     0.00     0.00      4.98     -0.04    -0.7%  CLOSED
+Gemini 4.0 released by October 10, 2026?             No        5.01     0.00     5.28     0.00      5.28     +0.27    +5.4%  CLOSED
+Will Crude Oil reach a new all-time high by Septe... No        5.01     0.00     5.15     0.00      5.15     +0.14    +2.9%  CLOSED
+US x Iran ceasefire continues through September 30?  Yes       5.00     0.00     5.09     0.00      5.09     +0.09    +1.7%  CLOSED
+NATO x Russia military clash by August 31, 2026?     No        5.00     7.01     0.00     0.00      7.01     +2.01   +40.3%  CLOSED
+Will Mojtaba Khamenei be head of state in Iran en... Yes       5.00     5.43     0.00     0.00      5.43     +0.43    +8.6%  CLOSED
+Will Iran target Egypt by August 31, 2026?           No        5.00     0.00     5.05     0.00      5.05     +0.05    +1.0%  CLOSED
+Strait of Hormuz traffic returns to normal by Aug... No        5.00     0.00     5.02     0.00      5.02     +0.02    +0.4%  CLOSED
+UBS announces move out of Switzerland by December... No        4.01     0.00     0.00     4.15      4.15     +0.14    +3.4%  OPEN
+US x Iran ceasefire continues through October 15?    Yes       4.00     0.00     4.10     0.00      4.10     +0.10    +2.5%  CLOSED
+Will the average Ornn H200 rental price in Decemb... No        3.90     0.00     0.00     2.25      2.25     -1.65   -42.3%  OPEN
+Will the Democratic Party control the House after... Yes       2.01     0.00     2.27     0.00      2.27     +0.26   +13.1%  CLOSED
+Will Céline Amaudruz win the Swiss Federal Counci... Yes       2.00     0.54     0.00     0.00      0.54     -1.46   -72.8%  CLOSED
+Plague pandemic in 2026?                             No        1.40     1.41     0.00     0.00      1.41     +0.01    +0.7%  CLOSED
+Will the average Ornn H200 rental price in Decemb... No        1.20     0.00     0.00     0.60      0.60     -0.60   -50.0%  OPEN
+Nothing Ever Happens: Obama                          Noth      1.00     0.99     0.00     0.00      0.99     -0.01    -1.4%  CLOSED
+Will Zelenskyy and Putin meet next in Switzerland... Yes       1.00     0.07     0.00     0.00      0.07     -0.93   -92.6%  CLOSED
+Will Zelenskyy and Putin meet next in India befor... Yes       1.00     0.00     0.00     0.25      0.25     -0.75   -75.0%  OPEN
+US imposes new sanctions on Iran by Monday?          No        1.00     0.00     0.00     0.00      0.00     -1.00  -100.0%  RESOLVED-0
+-----------------------------------------------------------------------------------------------------------------------------------
+TOTAL                                                       7881.80  3089.97  3525.81  1494.26   8110.05   +228.24
+
+cash brought in (on-chain, 3 events): $1,293.00
+   2026-08-02 22:13  $99.09
+   2026-10-24 06:28  $9.98
+   2026-10-24 06:57  $1,183.93
+cumulative P/L (API, net of fees, incl. open marks): +220.89 USD as of 2026-12-09 20:00 UTC
+
+chart saved -> /home/hermes/polymarket/portfolio_report.png
