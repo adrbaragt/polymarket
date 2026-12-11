@@ -206,28 +206,35 @@ def main():
     for eng in ("E1", "E2", "E3", "E4", "E5", "E6b"):
         rows = [b for b in prim if b["engine"] == eng]
         filled = [b for b in rows if b["status"] == "CLOSED"]
-        touch_only = [b for b in rows if b.get("touch_only")]
+        touch_only = []
         st = stats(filled)
+        by_side = {}
+        for side in ("yes", "no"):
+            fs = [b for b in filled if b["side"] == side]
+            if fs:
+                by_side[side] = {
+                    "n": len(fs),
+                    "hit": round(sum(1 for b in fs if b["outcome"] == "TARGET") / len(fs), 2),
+                    "pct_day": round(sum(b["pct_day"] for b in fs) / len(fs), 2)}
+        # portfolio velocity: USD profit per dollar-day actually deployed
+        # (the honest speedometer; per-bracket averages get hijacked by fast kills)
+        cap_days = sum(max(0.2, b.get("hours", 1)) / 24 * b.get("usd_size", 50)
+                       for b in filled)
+        port = (sum(b.get("usd_pnl", 0) for b in filled) / cap_days * 100) if cap_days else None
         res[eng] = {
             "n_brackets": len(rows), "n_filled": len(filled),
             "fill_rate": round(len(filled) / len(rows), 2) if rows else None,
-            "queue_only": len(touch_only),
+            "queue_only": len([b for b in rows if b.get("touch_only")]),
             "hit_target": sum(1 for b in filled if b["outcome"] == "TARGET"),
             "hit_kill": sum(1 for b in filled if b["outcome"] == "KILLED"),
             "expired": sum(1 for b in filled if b["outcome"] == "EXPIRED"),
             "avg_pct": round(sum(b["pct"] for b in filled) / len(filled), 2) if filled else None,
-            "avg_pct_day": round(sum(b["pct_day"] for b in filled) / len(filled), 2) if filled else None,
             "avg_p_star": round(sum(b["p_star"] for b in filled) / len(filled), 3) if filled else None,
             "usd": round(sum(b["usd_pnl"] for b in filled), 2),
-            "by_side": {},
+            "port_vel_day": round(port, 2) if port is not None else None,
+            "avg_hold_h": round(sum(max(0.2, b.get("hours", 0)) for b in filled) / len(filled), 1) if filled else None,
+            "by_side": by_side,
         }
-        for side in ("yes", "no"):
-            fs = [b for b in filled if b["side"] == side]
-            if fs:
-                res[eng]["by_side"][side] = {
-                    "n": len(fs),
-                    "hit": round(sum(1 for b in fs if b["outcome"] == "TARGET") / len(fs), 2),
-                    "pct_day": round(sum(b["pct_day"] for b in fs) / len(fs), 2)}
     with open(os.path.join(OUT, "retro_results.json"), "w") as f:
         json.dump(res, f, indent=1)
     # append ledger (skip if already present for idempotent reruns: use run tag)

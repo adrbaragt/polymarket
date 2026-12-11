@@ -30,7 +30,7 @@
     "E1": {"px_lo": 0.72, "px_hi": 0.93, "end_h_lo": 6, "end_h_hi": 96, "target_c_min": 0.02, "target_c_max": 0.06, "kill_c": 0.04},
     "E2": {"min_volume24hr": 20000, "spot_move_min": 0.004, "pm_lag_frac": 0.40, "window_h": 6, "target_rel": 0.04, "kill_rel": 0.045},
     "E3": {"px_lo": 0.02, "px_hi": 0.25, "end_h_lo": 12, "end_h_hi": 120, "mom_ticks_min": 2, "target_rel": 0.10, "kill_rel": 0.08},
-    "E4": {"px_lo": 0.20, "px_hi": 0.78, "end_h_lo": 48, "end_h_hi": 504, "slope_c_min": 0.0025, "jump_max": 0.012, "target_rel": 0.045, "kill_rel": 0.05},
+    "E4": {"px_lo": 0.20, "px_hi": 0.78, "end_h_lo": 48, "end_h_hi": 504, "slope_c_min": 0.00012, "jump_max": 0.015, "target_rel": 0.035, "kill_rel": 0.035},
     "E5": {"anchor_h": 48, "wick_ticks_min": 3, "wick_range_mult": 0.5, "anchor_stab_max": 0.02, "target": "anchor", "kill_below_ticks": 2, "window_h": 48},
     "E6": {"overround_min": 0.015, "inversion_ticks_min": 2, "close_frac": 0.5, "px_lo": 0.08, "px_hi": 0.92}
   },

@@ -77,7 +77,7 @@ def build(slot):
         filled_fwd = fs.get(eng, {})
         hit = (filled_fwd.get("hit_rate", rf.get("hit_target")) or 0) if n else 0
         pstar = (filled_fwd.get("avg_pstar") or rf.get("avg_p_star") or 0.5)
-        vpd = filled_fwd.get("avg_pct_day") or rf.get("avg_pct_day") or 0
+        vpd = filled_fwd.get("port_vel_day") or rf.get("port_vel_day") or 0
         if n >= 30 and hit >= pstar + 0.10 and vpd >= 1.0:
             return "READY — unlock $300 live cap"
         if n >= 30 and (hit < pstar or vpd <= 0):
@@ -107,10 +107,10 @@ def build(slot):
         rt = ("—" if not rf else
               f"{rf.get('n_filled', 0)}/{rf.get('fill_rate') or 0}/"
               f"{(rf.get('hit_target', 0) or 0)/(rf.get('n_filled') or 1):.0%}/"
-              f"{rf.get('avg_p_star') or 0:.2f}/{fmt_pct(rf.get('avg_pct_day'), 1)}")
+              f"{rf.get('avg_p_star') or 0:.2f}/{fmt_pct(rf.get('port_vel_day'), 1)}")
         ft = ("—" if not ff else
               f"{ff.get('filled', 0)}/{ff.get('hit_rate') or 0:.0%}/"
-              f"{fmt_pct(ff.get('avg_pct_day'), 1)}/{ff.get('usd', 0):+.0f}$")
+              f"{fmt_pct(ff.get('port_vel_day'), 1)}/{ff.get('usd', 0):+.0f}$")
         vd = verdict(e)
         tbl.append(trow([e, rt, ft, vd]))
         plain_tbl.append(f"{e} | {rt} | {ft} | {vd}")

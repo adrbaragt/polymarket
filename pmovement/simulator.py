@@ -65,9 +65,10 @@ def stats(rows):
         e = r.get("engine", "?")
         d = out.setdefault(e, {"n": 0, "filled": 0, "target": 0, "killed": 0,
                                "expired": 0, "pct_sum": 0.0, "pctl_sum": 0.0,
-                               "usd": 0.0, "pstar_sum": 0.0, "fillsum": 0})
+                               "usd": 0.0, "usd_days": 0.0, "pstar_sum": 0.0,
+                               "fillsum": 0})
         d["n"] += 1
-        if r.get("outcome") == "NO_FILL":
+        if r.get("outcome") in (None, "NO_FILL", "OPEN"):
             continue
         d["filled"] += 1
         d["pstar_sum"] += r.get("p_star", 0.0)
@@ -80,10 +81,15 @@ def stats(rows):
         d["pct_sum"] += r.get("pct", 0.0)
         d["pctl_sum"] += r.get("pct_day", 0.0)
         d["usd"] += r.get("usd_pnl", 0.0)
+        d["usd_days"] += max(0.2, r.get("hours", 1)) / 24 * r.get("usd_size", 50)
     for d in out.values():
         f = d["filled"] or 1
         d["hit_rate"] = round(d["target"] / f, 3) if d["filled"] else None
         d["avg_pct"] = round(d["pct_sum"] / f, 2) if d["filled"] else None
         d["avg_pct_day"] = round(d["pctl_sum"] / f, 2) if d["filled"] else None
+        # portfolio velocity: USD pnl per dollar-day actually deployed. Per-bracket
+        # %/day averages get hijacked by fast kills; this is the honest speedometer.
+        d["port_vel_day"] = (round(d["usd"] / d["usd_days"] * 100, 2)
+                             if d["usd_days"] else None)
         d["avg_pstar"] = round(d["pstar_sum"] / f, 3) if d["filled"] else None
     return out
