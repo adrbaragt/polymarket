@@ -159,14 +159,28 @@ def main():
             continue
         mviews = {mid: view(x[0], x[1]) for mid, x in series.items()}
 
-        # E6a frequency: mid-based dutch sum near week before election
+        # E6a census: SIMULTANEOUS dutch book (all legs captured same run), not
+        # last-known-per-leg which fabricates phantom overround from stale books.
         try:
-            tref = ts(edate) - 7 * 86400
-            ssum = sum((px_at(x[1], tref) or 0) for x in series.values())
-            if ssum > 1.015:
+            keysets = [{p[0] for p in x[1]} for x in series.values()]
+            common_t = sorted(set.intersection(*keysets))
+            sv = list(series.values())
+            over_best = -9.0
+            for ct in common_t:
+                if ct + 86400 > ts(edate):
+                    continue
+                sb = 0.0
+                for _, srs in sv:
+                    row = [p for p in srs if p[0] == ct]
+                    if not row:
+                        sb = -9; break
+                    sb += row[0][1]      # YES best_bid (Σbid-1 = the Dutch book)
+                over_best = max(over_best, sb - 1.0)
+            if over_best >= 0.015:
                 overround_events += 1
+            res_over = over_best
         except Exception:  # noqa: BLE001
-            pass
+            res_over = None
 
         # E7a sweep every 12h over field's life
         open_until = {}

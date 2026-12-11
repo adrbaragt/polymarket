@@ -163,7 +163,28 @@ resolved YES) is known for every in-window market.
 | E1 grind | 5 | 40% | 41% | −0.21 | −$0.53 | only **60%** of "grind" legs actually won; **2 of 3 kills were gap-throughs** |
 | E7a leader | 3 | 33% | 68% | −2.34 | −$3.51 | 67% won; 1 gap kill |
 | E7b hold | 0 | — | — | — | — | **no material**: in real election books the 0.84–0.945 + 5–45d + grinding band barely exists |
-| E6a census | **19/55 fields (35%)** had Dutch-book sum > 1.015 one week before the election | | | | |
+| E6a census | **5/63 fields (8%)** carried a *simultaneous* Dutch-book ≥1.5¢ — the earlier 19/55 was a stale-price artifact | | | | |
+
+### E6a full-basket simulation — the honest correction (e6a_basket_sim.py)
+Running the exact maker basket across all 63 fields (buy NO one tick below ask on every
+leg when Σ YES bids > 1.015 at a *single captured timestamp*, track fills/compression):
+- **0 of 5 baskets ever filled completely.** This is the finding. A Dutch book only pays its
+  risk-free overround if you capture **every** leg; each leg is a separate resting maker
+  order and at least one longshot rarely gets its ask lifted to your level. A partial basket
+  is **not** arbitrage — it is a naked long-NO bet on the legs that did fill.
+- The two profitable cases (PARTIAL_WINNER_OUT, +68¢ avg) are exactly that naked bet
+  *happening* to exclude the winner; where the winner was among the fills
+  (PARTIAL_WINNER_IN) it lost. With 0% full completion there is no edge to harvest —
+  there is just directional risk wearing an arbitrage costume.
+- Maker-discount sensitivity (1→3 ticks): more discount didn't raise fill completion (still
+  0/5) and cut apparent USD (128→91→30), i.e. the "profit" was luck, not the overround.
+- **Verdict: E6a is not viable as a maker-only basket on these (thin, slow) election books.**
+  Real Dutch-book arb requires taking across legs (violating R1/maker-only) or far deeper
+  liquidity than these fields show. The genuine signal here is the *negative*: the 1.5¢
+  spreads that do appear are too small and too brief (1–9 hourly prints) for a $1.5k maker
+  book to leg into. E6a → **gathering data, no live capital**; keep the census in the digest
+  to see if larger/slower fields ever give a completable basket.
+
 
 Findings, in order of importance:
 
@@ -178,11 +199,14 @@ Findings, in order of importance:
    smooth-certainty-hold thesis gets a third straight non-sample (bar retro starved, book
    retro empty). Candidate v3 (pre-registered, forward-only): either widen the band and
    accept step-entries, or fold E7b into E6a — see 3.
-3. **The real, repeatable resource this DB exposed is E6a overround.** A third of live
-   election fields carried ≥1.5¢ Dutch-book a week out — that's structural (maker skew on
-   longshot YES), not luck, and NO-basket convergence pays it **regardless of who wins**.
-   The full basket-level simulation (all-leg maker fills, Σ(1−bid) cost vs (n−1) payout)
-   is the obvious next build; the census says the material is there in volume.
+3. **E6a overround — real but small, and NOT harvestable maker-only.** Full-basket testing
+   (`e6a_basket_sim.py`) found genuine simultaneous Dutch books in only 5/63 fields (the
+   earlier "a third of fields" was a stale-price artifact in the census), each brief (1–9
+   hourly prints), and **0 of 5 baskets ever filled all legs** — so the risk-free overround
+   never materialised; the apparent +$128 was two partial baskets where the winner happened
+   to sit outside the fills (directional luck, not arb). **E6a: no live capital, forward
+   census only.** A completable basket would need either deeper fields or (disallowed) taker
+   crosses. This is the system correctly killing its own most seductive idea.
 4. n is genuinely small (5/3/0) — these are warnings, not executions. But the bar-replay
    (E1: 21–39%) and the book-grading (E1: 40% with 60% winners) now *agree*: **grind-and-flip
    as specified is break-even-to-negative**, and the disagreement with the carry engine's

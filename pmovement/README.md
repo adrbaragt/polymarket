@@ -24,11 +24,12 @@ all.** Runtime-parsed credentials, never stored or echoed: `~/.hermes/config.yam
 ## Files
 
 - `pmv_lib.py` — API clients (gamma/clob/data-api/binance), ledger JSONL, SMTP, LLM, math
-- `engines.py` — the six detectors + live gates (spread, edge/spread, velocity)
+- `engines.py` — the engine detectors (E1–E7) + live gates (spread, edge/spread, velocity)
 - `simulator.py` — the single judge; **conservative fills** (bid fills only when the tape
   prints through it) are the primary grade; touch-fill mode reported as sensitivity
-- `retro_sim.py` — 30-day replay
-- `election_backtest.py` — exact-maker-book grading on the elections collector DB (weekly cron, Sun 05:10 UTC) → `out/retro_results.json` (the E4/E5 evaluation + priors)
+- `retro_sim.py` — 30-day replay → `out/retro_results.json` (the E4/E5 evaluation + priors)
+- `election_backtest.py` — exact-maker-book grading on the elections collector DB (weekly cron, Sun 05:10 UTC)
+- `e6a_basket_sim.py` — full Dutch-book basket sim (all-leg maker fills, completion accounting, winner-in/out decomposition) → `out/e6a_results.json`
 - `scan_daily.py` — forward scanner: opens brackets under live books, evaluates open ones
 - `quote_watch.py` — 10-min loop: crypto book snapshots, E2/E5-intraday opens, close checks
 - `report.py` — morning/evening HTML digest via SMTP (owner chose email-only)
