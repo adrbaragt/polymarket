@@ -20,6 +20,8 @@ all.** Runtime-parsed credentials, never stored or echoed: `~/.hermes/config.yam
 | E6 Dutch book / term structure | arb convergence flows | E6b only (E6a needs past books) | ✓ |
 | E7a leader accumulation | shrinking neg-risk fields re-weight the leader (awards, nominations) | ✓ (field view) | ✓ |
 | E7b certainty hold | 0.84–0.945 favourites weeks out grind toward the 0.95 zone | ✓ | ✓ |
+| E8 break-continuation | sustained break into .78+ from ≤.68 keeps winning to resolution (TRAJECTORIES study: hit .979 vs .881 bar) | election-DB study | ✓ (v2.2+, decides forward) |
+| E9 taker favourite-band | .80–.93 favourites ≤72h out win above the posted ask (venue FLB, +$5..13/100sh taker); entry-only marketable under doctrine Amendment 1, exits maker | election-DB study | ✓ (v2.3+, decides forward) |
 
 ## Files
 

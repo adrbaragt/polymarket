@@ -53,6 +53,14 @@ def open_forward():
         if any(r["slug"] == cand["slug"] and r["engine"] == cand["engine"]
                and r["status"] == "OPEN" for r in open_rows):
             return False
+        if cand["engine"] in ("E8", "E9"):
+            # hold-to-resolution engines lock capital until the vote: cap concurrents
+            mx = L.cfg()["engines"][cand["engine"]]["max_concurrent"]
+            if sum(1 for r in open_rows if r["engine"] == cand["engine"]
+                   and r["status"] == "OPEN") >= mx:
+                L.rejects_append({"ts": now, "engine": cand["engine"], "slug": cand["slug"],
+                                  "gate": f"{cand['engine']} concurrency cap"})
+                return False
         # exit-side book gate
         bk = L.book(cand["token"])
         why = engines.gates_live(cand, bk)
@@ -148,8 +156,15 @@ def open_forward():
                     try_open(cd)
                 elif rj and ("band" in rj or "wick" in rj):
                     rejected += 1
-        for eng in ("E3", "E7b"):
+        for eng in ("E3", "E7b", "E8"):
             cd, _ = getattr(engines, f"detect_{eng}")(m, hist, now, {})
+            if cd:
+                try_open(cd)
+        # E9 taker favourite band: tape prefilter first, only then fetch the book
+        e9 = L.cfg()["engines"]["E9"]
+        if (e9["px_lo"] - 0.02 <= hist[-1][1] <= e9["px_hi"] + 0.02
+                and e9["end_h_lo"] * 3600 <= m["end_ts"] - now <= e9["end_h_hi"] * 3600):
+            cd, _ = engines.detect_E9(m, hist, now, {"yes": L.book(m["tokens"]["yes"])})
             if cd:
                 try_open(cd)
         cd, _ = engines.detect_E1(m, hist, now, {})

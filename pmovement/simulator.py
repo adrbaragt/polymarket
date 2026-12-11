@@ -19,6 +19,15 @@ def simulate(cand, series, mode="conservative", tick=None):
     fill_ts = fill_px = None
     mfe = mae = 0.0
     outcome, close_ts, close_px = None, None, None
+    # TAKER entries (E9 doctrine exception): the order crosses immediately at the
+    # quoted level+slippage we booked; queue rules do not apply.
+    if cand.get("fill") == "taker":
+        for t, p in series:
+            if t >= cand["open_ts"]:
+                fill_ts, fill_px = t, entry
+                break
+        if fill_ts is None:
+            return {"outcome": "NO_FILL"}
     for t, p in series:
         if t < cand["open_ts"]:
             continue

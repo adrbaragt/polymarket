@@ -1,5 +1,5 @@
 {
-  "spec_version": "v2.1",
+  "spec_version": "v2.3",
   "universe": {
     "min_volume24hr": 3000,
     "events_pages": 8,
@@ -14,7 +14,8 @@
     "edge_over_spread_min": 3.0,
     "vel_min_pct_day": 1.0,
     "vel_max_pct_day": 15.0,
-    "vel_floor_override": {"E4": 0.6, "E7a": 0.5, "E7b": 0.5},
+    "vel_floor_override": {"E4": 0.6, "E7a": 0.5, "E7b": 0.5, "E8": 0.15, "E9": 0.4},
+    "vel_cap_override": {"E9": 25.0},
     "stability_min": 0.60,
     "horizon_max_h": 96,
     "depth_exit_min_usd": 30,
@@ -36,7 +37,9 @@
     "E5": {"anchor_h": 48, "wick_ticks_min": 3, "wick_range_mult": 0.5, "anchor_stab_max": 0.02, "target": "anchor", "kill_below_ticks": 2, "window_h": 48},
     "E6": {"overround_min": 0.015, "inversion_ticks_min": 2, "close_frac": 0.5, "px_lo": 0.08, "px_hi": 0.92},
     "E7a": {"px_lo": 0.55, "px_hi": 0.94, "dominance_min": 1.8, "rival_drop_min": 0.02, "slope_c_min": 0.00005, "hold_h": 336, "end_h_min": 120},
-    "E7b": {"px_lo": 0.84, "px_hi": 0.945, "end_h_lo": 120, "end_h_hi": 1080, "slope_c_min": 0.00005, "jump_max": 0.02, "target_rel": 0.04, "kill_rel": 0.035}
+    "E7b": {"px_lo": 0.84, "px_hi": 0.945, "end_h_lo": 120, "end_h_hi": 1080, "slope_c_min": 0.00005, "jump_max": 0.02, "target_rel": 0.04, "kill_rel": 0.035},
+    "E8": {"class": "resolution-hold", "arm_px": 0.78, "from_px": 0.68, "sustain_px": 0.73, "sustain_h": 12, "lookback_h": 96, "px_lo": 0.78, "px_hi": 0.94, "end_h_lo": 48, "end_h_hi": 720, "target_px": 0.97, "kill_px": 0.02, "max_concurrent": 2},
+    "E9": {"class": "resolution-hold", "fill": "taker-entry", "px_lo": 0.80, "px_hi": 0.93, "end_h_lo": 6, "end_h_hi": 72, "spread_max": 0.02, "slip_ticks": 1, "entry_max": 0.945, "target_px": 0.97, "kill_px": 0.02, "max_concurrent": 4}
   },
   "llm": {"enabled": true, "model": "qwen/qwen4-35b-a3b", "max_calls": 12},
   "retro": {"days": 30, "markets_cap": 320, "sweep_step_h": 6, "crypto_symbols": {"BTC": "BTCUSDT", "ETH": "ETHUSDT", "SOL": "SOLUSDT", "XRP": "XRPUSDT"}},

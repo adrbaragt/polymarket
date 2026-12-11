@@ -58,17 +58,23 @@ killed by ordinary volatility; the position must be sized to survive to resoluti
 stop-free, size-capped favorite entries and against E1/E7-style grind-and-flip kills
 in the high band.
 
-## Pre-registered engine proposal: E8 "break-continuation favorite"
-Trigger (stateful): YES bid crosses ≥0.78 from ≤0.68 and holds ≥0.73 for 12h; DTE ≥ 2d.
-Entry: maker YES bid at trigger price, GTC until fill or T-2d; one per market; sleeve
-size ≤$50. Exit: resolution only (no stop; no early exit — the S1 dip statistics make
-any stop provably harmful at these levels).
-Grade vs P* = entry; M10 bars apply (n≥30 filled before any live capital).
-Retro evidence above is on v0 data; E8's forward paper ledger decides per protocol.
+## Engine E8 "break-continuation favorite" — SHIPPED to paper trading (spec v2.2, 2026-12-11)
+Trigger (stateless on 8d tape): first YES print ≥0.78 within 96h, every print since ≥0.73,
+origin ≤0.68 within the 72h before the break, DTE 2–30d, entry band .78–.94.
+Entry: maker YES bid at the live ask−tick, GTC until fill or T-6h. Exit: resolution
+(target 0.97; kill at catastrophe-depth 0.02 only — no stop: the S1 dip statistics make
+any tight stop provably harmful at these levels; risk is carried by size, ≤$50 clips,
+max 2 concurrent). Grade vs P* (full-loss bar ≈ entry); M10 bars apply (n≥30 filled
+before any live capital). The retro evidence above is v0 data; **E8's forward paper
+ledger alone decides its fate.** Differences from the retro geometry, recorded
+pre-forward: retro armed at ≥.83 and entered at the confirmation print without an
+origin-below requirement; E8 implements the pre-registered spec above (arm .78, origin
+≤.68) and caps DTE at 30d (retro clean-sample mean was ~15d).
 
 ## Files
 - `trajectory_lab.py`, `trajectory_stage2.py` (cache: /tmp/opencode/traj_cache.pkl)
 - `out/trajectory_results.json`, `out/trajectory_stage2.json`
+- `taker_recheck.py` → `out/taker_results.json` (taker re-grade, 2026-12-11)
 
 ## Honest caveats
 1. 34-day window (Nov 7–Dec 11), mostly small/mid election markets; E8 must re-prove
@@ -79,3 +85,39 @@ Retro evidence above is on v0 data; E8's forward paper ledger decides per protoc
 3. Maker-fill model ignores queue position (slightly optimistic).
 4. Low-band calibration numbers (<0.20 at T-7d) are sample-selection artifacts and must
    not be quoted as evidence for longshot buying.
+
+## Taker re-grade (2026-12-11): which maker deaths were execution, not edge
+User hypothesis: maker deaths came from fill-selection (bids fill only into adverse
+moves). Test: re-enter every dead strategy as TAKER (buy YES at the posted ask, NO at
+1−bid; 100% of signals execute; no taker fee exists on Polymarket today, 50bp reported
+as sensitivity; hold to resolution pays par so only one spread is paid). Verdict splits
+the dead cleanly:
+
+**Execution deaths — real unconditional edge, only maker-executable was toxic:**
+- Favourite bands, buy-at-ask, hold to resolution: .80–.90 wins .92/.95/1.00 vs ask
+  bars .86/.86/.87 at T-7d/T-3d/T-24h → **+$5.8/+8.8/+13.4 per 100sh**; .90–.97 positive
+  at all three horizons (ex-dying-books holds). The venue's favourite-longshot bias
+  pays the full ask. Mirror image: taker LONGSHOT buying is thoroughly negative
+  (10–20¢ band −$9.5/tr) — maker longshot "fills" were being paid the spread to catch
+  knives, which is why they looked alive and lost.
+- Confirmed DOWN-breaks flip mildly positive taker at every level (DN>0.25 +$4.4,
+  hit .958 vs .914) — the death-spiral maker loss was pure fill-on-bounce selection;
+  but velocity ≈ +0.04%/d: EV exists, economics do not. No engine.
+- Last-mile ride (.80–.95 @T-2d): taker +$3.5/tr, 67 fills vs maker's 22 — slightly
+  better than maker. Folded into E9's band, not a separate engine.
+
+**Genuine zero-edge (taker cannot save):** momentum chasing (−$1.9/tr, hit .478 vs
+.497), raw unconfirmed crash chasing (−$8.5), field propagation (hit .504 at .523 —
+siblings simply do not lag). The maker grade was *hiding* how negative these were,
+not distorting them.
+
+**E8 needs no taker:** break-continuation @.75 works both ways (maker +$9.75/tr/146
+fills vs taker +$7.94/167); maker is better per trade because dip-fills on *confirmed*
+strength are not adverse, unlike dips on unconfirmed prices. E8 stays maker (R1).
+
+**→ Engine E9 "taker favourite-band" shipped as paper (spec v2.3)** under doctrine
+Amendment 1 (entry-only marketable exception, maker exits, ≤$50 clips, ≤4 concurrent,
+spread ≤2¢, entry ≤.945 incl. 1-tick slippage booked). Retro is prior only; the
+forward ledger decides per M10. Caveats carried into its grading: small n per band-
+horizon (~90 correlated trades), decided-book survivorship, hourly-bar entry timing
+optimistic on fast tapes.

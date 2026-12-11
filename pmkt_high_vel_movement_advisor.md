@@ -58,6 +58,29 @@ Three identities govern every decision:
 | M10 | **Engines start paper.** No live dollars in an engine until its ledger (nightly quote capture + counterfactual bracket outcomes) shows n ≥ 30 legs with hit-rate ≥ break-even + 10 pts and net-of-cost edge ≥ modeled. Then $300/engine cap; grow to $600 after two live weeks of matching the model. An engine whose live 30-day performance falls below model goes back to paper. | Carry's edge is *measured* (0/149, 185/185). Movement engines are microstructure theory + priors. Size is earned, not granted. |
 | M11 | **Secrets and crontab rules inherited (R9, R10).** | Ops security. |
 
+### Amendment 1 (2026-12-11) — resolution-hold class and the entry-only taker exception
+Evidence: `pmovement/TRAJECTORIES_2026-12.md` + taker re-check (`taker_recheck.py`).
+The election-DB trajectory study showed two structural facts the drift doctrine did not
+cover: (a) on confirmed breaks into strength, maker dip-fills are *not* adverse
+(retro 146 fills, hit .979 vs .881 bar), and (b) the venue's favourite-longshot bias
+pays the *full ask* on short-horizon favourites (taker +$5..13/100sh, hit .92-1.00 vs
+ask bars), while the maker grade killed exactly that edge through fill-selection.
+Therefore, effective immediately and **only for engines explicitly marked
+`class: resolution-hold` (E8, E9)**:
+
+1. **M1 exception (entry-only, E9 only):** E9 may submit one marketable buy to cross
+   the ask when every gate passes — spread ≤ 2¢, entry ≤ .945 (ask + 1 tick slippage
+   booked), DTE ≤ 72h, band .80–.93, clips ≤ $50, ≤ 4 concurrent. **All exits remain
+   maker** (resolution par-pay, or the standing sell ladder at target/kill). No engine
+   may ever take to exit in panic; this exception cannot grow by precedent.
+2. **M4 clarification:** resolution-hold brackets are *born* holding to resolution —
+   kill_ts = resolution is their design horizon, not thesis-creep. M4 still forbids any
+   drift bracket from *converting* into a hold; the class distinction is made at the
+   ticket, before entry, and the stop-free geometry (M5 sizing, deep catastrophe kill)
+   is mandatory because 16.5% of such winners later dip under .50.
+3. **M10 unchanged:** both engines are paper-only until n ≥ 30 filled legs clear the
+   break-even + 10 pts bar; the retro evidence is prior, never unlock.
+
 ---
 
 ## 3. What the measurements say (and what this sleeve may claim)

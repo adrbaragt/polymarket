@@ -33,7 +33,8 @@ def _cand(engine, m, side, tick, now, entry, target, kill, kill_ts, cause, eta_h
     vfloor = g.get("vel_floor_override", {}).get(engine, g["vel_min_pct_day"])
     if vel < vfloor:
         return None, f"velocity {vel:.1f}%/d < floor {vfloor}"
-    vel_cap = g["vel_max_pct_day"] if entry > 0.10 else 30.0  # cheap ticks are %-large by nature
+    vel_cap = (g.get("vel_cap_override", {}).get(engine, g["vel_max_pct_day"])
+               if entry > 0.10 else 30.0)  # cheap ticks are %-large by nature
     if vel > vel_cap:
         return None, f"velocity {vel:.1f}%/d > trap-cap"
     return {
@@ -62,10 +63,10 @@ def gates_live(cand, bk):
     spread = bk["ask"] - bk["bid"]
     g = cfg()["gates"]
     lim = g["spread_cheap_max"] if cand["entry"] <= 0.10 else g["spread_mid_max"]
-    if spread > lim:
+    if spread > lim + 1e-9:   # float-tolerant boundary
         return f"spread {spread:.3f} > {lim}"
     edge = cand["target"] - cand["entry"]
-    if edge < g["edge_over_spread_min"] * spread / 2.0:
+    if edge < g["edge_over_spread_min"] * spread / 2.0 - 1e-9:
         return f"edge {edge:.3f} < {g['edge_over_spread_min']}x half-spread"
     if edge < 2 * cand["tick"]:
         return "edge < 2 ticks"
@@ -424,3 +425,95 @@ def detect_E7b(m, hist_yes, now, bks=None):
                  f"certainty hold: {px:.3f} favourite, +{st['slope_hr']*100:.2f}c/day "
                  f"drift, quiet last 48h; underpriced-favourite grind, exit before "
                  f"the 0.95 zone", eta_h)
+
+
+# ------------------------------------------------- E8 break-continuation -----
+def detect_E8(m, hist_yes, now, bks=None):
+    """Pre-registered 2026-12-11 on the trajectory study (TRAJECTORIES_2026-12.md):
+    a sustained break of a dated market INTO strength (first print >= arm_px, every
+    print since holds >= sustain_px, and the break came from <= from_px) marks a
+    re-rating the crowd then dips its head but rarely abandons: retro maker entry at
+    the break price hit .979 vs bar .881 over 146 fills / 100 events. Geometry is
+    hold-to-resolution — NO stop (16.5% of such winners later dip under .50, so any
+    tight stop is provably harmful); kill_px sits at catastrophe depth only and the
+    real risk control is the $ size. Judge E8 only on post-ship forward data."""
+    c = cfg()["engines"]["E8"]
+    hist = hist_yes
+    if len(hist) < 100:
+        return None, "thin-history"
+    px = hist[-1][1]
+    h_end_h = (m["end_ts"] - now) / 3600
+    if not (c["end_h_lo"] <= h_end_h <= c["end_h_hi"]):
+        return None, "dte-out-of-band"
+    if not (c["px_lo"] <= px <= c["px_hi"]):
+        return None, "fav-px-out-of-band"
+    lb = [tp for tp in hist if tp[0] >= now - c["lookback_h"] * 3600]
+    armed = [t for t, p in lb if p >= c["arm_px"]]
+    if not armed:
+        return None, "no-break-in-lookback"
+    t_arm = armed[0]
+    if now - t_arm < c["sustain_h"] * 3600:
+        return None, "break-too-fresh"
+    since = [p for t, p in hist if t >= t_arm]
+    if min(since) < c["sustain_px"]:
+        return None, "broke-back-through"
+    prev = [p for t, p in hist if t_arm - 72 * 3600 <= t < t_arm]
+    if not prev or min(prev) > c["from_px"]:
+        return None, "no-origin-below"
+    tick = m["tick"]
+    entry = _maker_entry((bks or {}).get("yes"), tick, px)
+    if entry > c["px_hi"] or entry < c["px_lo"]:
+        return None, "entry-out-of-band"
+    target = c["target_px"]
+    kill = c["kill_px"]
+    eta_h = max(24.0, h_end_h - 6)
+    return _cand("E8", m, "yes", tick, now, entry, target, kill,
+                 m["end_ts"] - 6 * 3600,
+                 f"break-continuation: broke {c['arm_px']:.2f} from "
+                 f"{min(prev):.2f}, held >= {c['sustain_px']:.2f} for "
+                 f"{(now - t_arm) / 3600:.0f}h; hold to resolution, stop-free "
+                 f"(dip-under-.50 risk is priced by size, not stops)", eta_h)
+
+
+# ------------------------------------------------- E9 taker favourite band ---
+def detect_E9(m, hist_yes, now, bks=None):
+    """R1 DOCTRINE EXCEPTION (amendment 2026-12-11, TRAJECTORIES taker re-check):
+    dated favourites in .80-.93 win MORE often than the posted ASK implies
+    (hit .92-1.00 vs ask bars .86-.95 across T-7d/3d/24h cuts, +$5..13 per
+    100 shares after full spread). The maker grade killed this because resting
+    bids only fill on dips, and dips on favourites carry real re-rating news
+    (adverse selection). Taker fixes execution, not the book: we pay the spread
+    on 100% of signals for a small unconditional structural bias, so gates are
+    tight (spread cap, 1-tick slippage, short DTE, small clips, hold to
+    resolution). Entry fill is modelled immediate (cand fill=taker)."""
+    c = cfg()["engines"]["E9"]
+    hist = hist_yes
+    if len(hist) < 40:
+        return None, "thin-history"
+    h_end = (m["end_ts"] - now) / 3600
+    if not (c["end_h_lo"] <= h_end <= c["end_h_hi"]):
+        return None, "dte-out-of-band"
+    bk = (bks or {}).get("yes")
+    if not bk or bk.get("bid") is None or bk.get("ask") is None:
+        return None, "no-live-book"
+    if not (c["px_lo"] <= bk["bid"] <= c["px_hi"]):
+        return None, "fav-bid-out-of-band"
+    spread = bk["ask"] - bk["bid"]
+    if spread > c["spread_max"] + 1e-9:  # float-tolerant: exactly-2c books must pass
+        return None, f"spread {spread:.3f} > {c['spread_max']}"
+    tick = m["tick"]
+    entry = round_to_tick(bk["ask"] + c["slip_ticks"] * tick, tick, up=True)
+    if entry > c["entry_max"]:
+        return None, "entry-above-cap"
+    target = c["target_px"]
+    kill = c["kill_px"]
+    eta_h = max(6.0, h_end - 6)
+    cand, err = _cand("E9", m, "yes", tick, now, entry, target, kill,
+                      m["end_ts"] - 6 * 3600,
+                      f"taker favourite-band: bid {bk['bid']:.3f}/ask {bk['ask']:.3f}, "
+                      f"{h_end:.0f}h to resolution; favourite-longshot bias pays the "
+                      f"full ask ({entry:.3f}) — entry-only R1 exception, maker exits",
+                      eta_h)
+    if cand:
+        cand["fill"] = "taker"
+    return cand, err
