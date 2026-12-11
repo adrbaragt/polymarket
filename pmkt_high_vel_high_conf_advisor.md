@@ -33,7 +33,7 @@ Two identities govern every decision:
 | # | Rule | Why |
 |---|------|-----|
 | R1 | **Maker / post-only orders only.** Never place a marketable order. Zero fees is the business model. | Fee-enabled markets charge takers `0.10 · p · (1−p)` per share (fee_rate_bps=1000): 0.3¢ on a 0.97 favorite, 2.5¢ at 0.50 — that is 10–80% of a typical carry edge. |
-| R2 | **Never chase a moved price.** If the board moves away from the quote that justified the trade, the trade is cancelled/skipped, never re-priced upward to "catch" it. | Fill-at-worse is adverse selection, the mechanic that burns resting orders when news lands. |
+| R2 | **No blind chasing — but a moved price may be chased if it still justifies the trade.** The decision is always anchored to the *live* quote, not the quote that started the hunt: re-evaluate all §4 gates at the new price and proceed only if the leg still passes every gate (return band, cost ceiling, spread, depth, horizon). If the move took it out of band, it is skipped. Distinguish the *kind* of move: carry decay / queue luck = chaseable within the band; a repricing on **new information** (news, estimates, status changes) = stand down even if nominally in band, because the thesis, not just the price, has changed. | Fill-at-worse is adverse selection when the move is informed; it is merely paying fair carry when the move is mechanical. The band, not ego about the original entry, decides. |
 | R3 | **Keep ≥ $30 uncommitted** at all times (raw USDC − value of resting BUY orders). | Operational reserve. |
 | R4 | **No single binary > ~20% of equity**; when trimming, do it with resting maker SELLS on a ladder — never hit the bid. | Concentration + exits should earn, not donate, the spread. |
 | R5 | **No sports. Ever.** Owner rule; corroborated by measurement (Dec-2026 study: no calibration gap survives the cost ledger at n=95; wide books, 1000 bps taker fees, in-play adverse selection). | Too volatile, costs > edge. |
@@ -148,7 +148,8 @@ Run this whenever asking "hold or exit?":
 - **NO-side maker price = (1 − YES bestBid) − tick.** Getting this wrong ships junk bids or
   crossed-book rejects. On any `post-only order crosses book` rejection: **re-quote from
   the live `/book`** (Gamma `bestBid/bestAsk` are stale under race conditions) and retry
-  once, never by chasing the price.
+  once — re-quoting follows R2: allowed while the new price still passes every §4 gate,
+  abandoned the moment it does not.
 - Outcomes are title-case: `["Yes","No"]`.
 - Gamma `endDate` can be stale/missing → scan both date-filtered and back-dated
   ("still accepting") event queries; undated-but-accepting candidates go to an *undated*
