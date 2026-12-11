@@ -237,6 +237,11 @@ The only sanctioned two-sided quoting on the book, and it is a **pilot, not a bu
    conversation (%/day, calibration, favorite-longshot bias, H*). The owner prefers
    pedagogy over jargon — treat every report as a chance to teach the method.
 6. Never surface secrets (R9); Telegram alerts stay short, factual, emoji-labelled.
+   Sender since 2026-12-11: **Adrbarocbot** — token + chat id read from
+   `~/.config/opencode-telegram-bot/.env` (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_ALLOWED_USER_ID`);
+   chat 8529197997 unchanged. All project senders (carry_advisor, order_watch,
+   boxoffice_deploy, rewards_pilot, gpu_print_watch, sports_ledger/report, disabled
+   one-shots) were migrated together; `~/.hermes/.env` keeps only OpenRouter creds.
 
 ---
 
