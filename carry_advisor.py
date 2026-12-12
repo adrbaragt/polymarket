@@ -366,9 +366,13 @@ def main():
                   f"with depth>=40sh, spread<=2c, hours_to_end>=12 and per_day>=1.2%; size <= spendable-$30 "
                   f"split evenly; everything else skip._")
 
+    # bug-hunt fix 2026-12-12: funds()/portfolio() return None on API failure — the old
+    # f-strings formatted None with :,.2f and crashed the whole 08:00 advisory run.
+    def _usd(v):
+        return f"${v:,.2f}" if v is not None else "n/a"
     head = (f"💼 Carry advisor {now:%m-%d %H:%M} UTC\n"
-            f"Funds: ${raw:,.2f} raw / ${reserved:,.2f} reserved / ${spendable:,.2f} spendable; "
-            f"open positions ${pos_value:,.2f}\n"
+            f"Funds: {_usd(raw)} raw / {_usd(reserved)} reserved / {_usd(spendable)} spendable; "
+            f"open positions {_usd(pos_value)}\n"
             f"Scan: {len(cands)} in-band markets in <={days:g}d ({lo:.0%}-{hi:.0%}), "
             f"{len(nm)} near-miss for context\n\n")
     msg = (head + review)[:3900]

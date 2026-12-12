@@ -28,6 +28,7 @@ BO :13/:43, order_watch :41).
 """
 import datetime as dt
 import json
+import math
 import os
 import re
 import sys
@@ -195,10 +196,15 @@ def candidates(st, skip_conds):
     return out
 
 
+def snap_floor(px, tick):
+    # float landmine guard (bug-hunt 2026-12-12): naive int(px/tick) misfloors values like
+    # 0.89/0.01 = 88.9999..; epsilon before floor keeps us on the true tick.
+    return round(math.floor(px / tick + 1e-9) * tick, 4)
+
+
 def wick_price(fav_bid, tick):
     px = min(WICK_HI, max(WICK_LO, fav_bid - 0.07))
-    px = int(px / tick) * tick                     # floor onto the market's tick (skill 6)
-    return round(px, 4)
+    return snap_floor(px, tick)
 
 
 def place(c, tok, px, size):
@@ -252,8 +258,12 @@ def main(dry=False):
                 print(msg); telegram(msg) if not dry else None
             else:
                 l["status"] = "gone"                # cancelled (ours or exchange) without real fill
+                rest_sh = float(p.get("current_size") or 0) if p else 0.0
+                if rest_sh > 0.5:                   # partial-fill-then-cancel: shares exist but
+                    telegram(f"⚠️ WICK leg left the book with {rest_sh:.1f} untracked sh held: "
+                             f"{l['q'][:44]} — redeem at resolution as normal")
         if l["status"] == "filled_held" and p and str(p.get("status", "")).upper() == "REDEEMABLE":
-            rp = float(p.get("realized_pnl") or 0)
+            rp = float(p.get("realized_pnl") or p.get("total_pnl") or 0)   # realized can lag; total_pnl settles at resolution
             l["status"] = "settled"
             l["realized_delta"] = rp
             st["realized"] += rp
@@ -337,6 +347,10 @@ def main(dry=False):
             size = round(CLIP / px, 1)
             cost = px * size
             if deployed + cost > TOTAL_CAP:
+                continue
+            # bug-hunt fix 2026-12-12: never re-post ladders back into cash the guard just
+            # yielded for carry/pilot (guard-cancel -> redeploy oscillation)
+            if raw - foreign_res - deployed - cost < RESIDUAL_BUFFER:
                 continue
             if dry:
                 print(f"  DRY {cand['fav']} {size} @ {px} (${cost:.2f}) {cand['hrs']}h "

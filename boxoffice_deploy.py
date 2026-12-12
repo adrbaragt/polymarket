@@ -19,6 +19,7 @@ State: bo_deploy_state.json. No secrets printed.
 """
 import datetime as dt
 import json
+import math
 import os
 import urllib.parse
 import urllib.request
@@ -44,10 +45,13 @@ S.headers.update({"User-Agent": "bo-deploy/1.0"})
 
 
 def env(path, key):
-    for line in open(path):
-        s = line.strip()
-        if s.startswith(key + "=") and not s.startswith("#"):
-            return s.split("=", 1)[1].strip().strip('"').strip("'")
+    try:
+        for line in open(path):
+            s = line.strip()
+            if s.startswith(key + "=") and not s.startswith("#"):
+                return s.split("=", 1)[1].strip().strip('"').strip("'")
+    except OSError:
+        pass
     return ""
 
 
@@ -104,6 +108,11 @@ def realized_proceeds(funder):
     return total
 
 
+def join_ask(best_ask, tick):
+    """Largest on-tick price strictly below the best ask (pure, unit-tested)."""
+    return round(math.floor((best_ask - 1e-9) / tick) * tick, 4)
+
+
 def scan_candidates():
     now = dt.datetime.now(dt.UTC)
     evs = S.get(f"{GAMMA}/events", params={"tag_slug": "box-office", "closed": "false",
@@ -137,12 +146,17 @@ def scan_candidates():
                     continue
                 tok = toks[outs.index(lbl)]
                 try:
+                    tick = 0.01                       # skill 6: per-market tick, not a guess
+                    det = (S.get(f"{GAMMA}/markets", params={"slug": m.get("slug")},
+                                 timeout=25).json() or [{}])
+                    if (det[0] if det else {}).get("slug") == m.get("slug"):
+                        tick = float(det[0].get("orderPriceMinTickSize") or 0.01)
                     b = S.get(f"{CLOB}/book", params={"token_id": tok}, timeout=25).json()
                     ascs = sorted((float(x["price"]), float(x["size"])) for x in b.get("asks", []))
                     if not ascs:
                         continue
-                    px = round(ascs[0][0] - 0.001, 3)          # maker: join book 1 tick under ask
-                    dep = sum(sz for p, sz in ascs if p <= px + 0.002)   # near-touch supply
+                    px = join_ask(ascs[0][0], tick)               # maker: one true tick under ask
+                    dep = sum(sz for p, sz in ascs if p <= px + 2 * tick)   # near-touch supply
                 except Exception:
                     continue
                 ret = (1 - px) / px

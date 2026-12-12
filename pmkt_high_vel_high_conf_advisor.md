@@ -180,6 +180,12 @@ Informed-wick doctrine: a wick is only buyable where one headline cannot flip th
 
 ## 6. Execution mechanics (verified against the live API — the bug-free way)
 
+**Order-lifecycle law (bug-hunt 2026-12-12, cost real PnL once):** a fully-filled order
+disappears from `get_open_orders()` — any engine that reconciles fills ONLY from the open
+list silently drops whole fills. Reconcile against (a) `get_order(id)` (still reports final
+`size_matched`/status for matched orders) and (b) positions-v2 as ground truth, bumping up
+(never down without (a)).
+
 - Client: `py-clob-client-v2`, chain 137, **signature_type=3**, funder = proxy wallet.
 - **Fee-enabled markets** (crypto bands/dips, GPU legs, some sports/box-office) throw
   `invalid POLY_1271 signature` on default orders → retry with

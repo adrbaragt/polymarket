@@ -332,10 +332,37 @@ def main():
                 st["ask_sold"] += new * float(o["price"])
                 m["ask_matched"] = matched
                 json.dump(st, open(STATE, "w"))
-        # stale/gone orders -> forget ids (fills above already banked)
+        # stale/gone orders -> bank anything that filled AFTER the last walk, then forget ids.
+        # (fix 2026-12-12: a FULLY filled order leaves get_open_orders() and the old code
+        # silently dropped its shares/PnL — cost us the Chile ask 17.32 sh @ 0.90. get_order
+        # still reports final size_matched for matched/cancelled orders.)
         if m["bid_id"] and m["bid_id"] not in oo:
+            fin = 0.0
+            try:
+                fin = float((c.get_order(m["bid_id"]) or {}).get("size_matched") or 0)
+            except Exception:
+                pass
+            if fin > m.get("bid_matched", 0.0) + 0.5:
+                add = fin - m.get("bid_matched", 0.0)
+                m["inv"] += add
+                m["cost"] += add * float(m.get("bid_px") or 0.0)
+                print(f"banked late bid fill {m['q'][:36]} +{add:.1f} sh")
             m["bid_id"], m["bid_px"], m["bid_matched"] = None, None, 0
         if m["ask_id"] and m["ask_id"] not in oo:
+            fin = 0.0
+            try:
+                fin = float((c.get_order(m["ask_id"]) or {}).get("size_matched") or 0)
+            except Exception:
+                pass
+            if fin > m.get("ask_matched", 0.0) + 0.5:
+                sold = fin - m.get("ask_matched", 0.0)
+                avg = m["cost"] / m["inv"] if m["inv"] else 0.0
+                px = float(m.get("ask_px") or m.get("last_mid") or avg)
+                st["realized"] += sold * (px - avg)
+                st["ask_sold"] += sold * px
+                m["inv"] = max(0.0, m["inv"] - sold)
+                m["cost"] = max(0.0, m["cost"] - sold * avg)
+                print(f"banked late ask fill {m['q'][:36]} -{sold:.1f} sh @ {px}")
             m["ask_id"], m["ask_px"], m["ask_matched"] = None, None, 0
         # re-center
         mid, bb, ba = book_mid(m["token"])

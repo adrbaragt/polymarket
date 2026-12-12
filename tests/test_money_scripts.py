@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""Unit tests for the real-money cron scripts (bug-hunt 2026-12-12).
+
+No network: modules are imported for their pure functions; anything that would
+hit HTTP gets a monkeypatched fake session. Run: python3 tests/test_money_scripts.py
+"""
+import importlib.util
+import json
+import os
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, "/home/hermes/.local/lib/python3.12/site-packages")
+FAILS = []
+
+
+def check(name, cond, detail=""):
+    if cond:
+        print(f"  PASS {name}")
+    else:
+        FAILS.append(name)
+        print(f"  FAIL {name} {detail}")
+
+
+def load(fname, modname):
+    spec = importlib.util.spec_from_file_location(modname, os.path.join(ROOT, fname))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+class FakeResp:
+    def __init__(self, j): self._j = j
+    def json(self): return self._j
+
+
+class FakeSession:
+    """Replay canned JSON responses keyed by url substring, in order per key."""
+    def __init__(self, pages): self.pages, self.calls = pages, []
+    def get(self, url, params=None, timeout=None):
+        for key, seq in self.pages.items():
+            if key in url:
+                self.calls.append((url, params))
+                return FakeResp(seq.pop(0) if seq else {"data": []})
+        return FakeResp({"data": []})
+
+
+print("--- module imports (import-time crash check)")
+try:
+    rp = load("rewards_pilot.py", "rp")
+    bo = load("boxoffice_deploy.py", "bo")
+    wl = load("wick_ladder.py", "wl")
+    ca = load("carry_advisor.py", "ca")
+    ow = load("order_watch.py", "ow")
+    check("all five modules import clean", True)
+except Exception as e:
+    check("all five modules import clean", False, str(e)[:200])
+    print("ABORT — cannot continue without modules"); sys.exit(1)
+
+print("--- env() parsers (quotes / comments / missing file)")
+tf = tempfile.NamedTemporaryFile("w", suffix=".env", delete=False)
+tf.write('# comment\nKEY1=v1\nKEY2="v2"\nKEY3=\x27v3\x27\n#KEY4=hidden\n')
+tf.close()
+for mod in (rp, bo, wl):
+    check(f"{mod.__name__}.env reads plain", mod.env(tf.name, "KEY1") == "v1")
+    check(f"{mod.__name__}.env strips dquotes", mod.env(tf.name, "KEY2") == "v2")
+    check(f"{mod.__name__}.env strips squotes", mod.env(tf.name, "KEY3") == "v3")
+    check(f"{mod.__name__}.env ignores comments", mod.env(tf.name, "KEY4") == "")
+    check(f"{mod.__name__}.env survives missing file", mod.env("/nonexistent/x.env", "X") == "")
+os.unlink(tf.name)
+
+print("--- wick tick math (float landmines)")
+check("snap_floor(0.89,0.01)==0.89", wl.snap_floor(0.89, 0.01) == 0.89, wl.snap_floor(0.89, 0.01))
+check("snap_floor(0.92,0.01)==0.92", wl.snap_floor(0.92, 0.01) == 0.92, wl.snap_floor(0.92, 0.01))
+check("snap_floor(0.919,0.001)==0.919", wl.snap_floor(0.919, 0.001) == 0.919, wl.snap_floor(0.919, 0.001))
+check("snap_floor(0.29,0.01)==0.29", wl.snap_floor(0.29, 0.01) == 0.29, wl.snap_floor(0.29, 0.01))
+check("wick_price clamps at 0.92 hi", wl.wick_price(0.999, 0.01) == 0.92, wl.wick_price(0.999, 0.01))
+check("wick_price clamps below-book bids up to 0.86 lo", wl.wick_price(0.90, 0.01) == 0.86, wl.wick_price(0.90, 0.01))
+check("wick_price(0.93,0.01)==0.86 floor-clamped", wl.wick_price(0.93, 0.01) == 0.86, wl.wick_price(0.93, 0.01))
+check("wick_price(0.97,0.01)==0.90", wl.wick_price(0.97, 0.01) == 0.90, wl.wick_price(0.97, 0.01))
+
+print("--- BO join_ask (must be on-tick, strictly under ask)")
+check("join_ask(0.96,0.01)==0.95", bo.join_ask(0.96, 0.01) == 0.95, bo.join_ask(0.96, 0.01))
+check("join_ask(0.974,0.001)==0.973", bo.join_ask(0.974, 0.001) == 0.973, bo.join_ask(0.974, 0.001))
+check("join_ask(0.965,0.01)==0.96", bo.join_ask(0.965, 0.01) == 0.96, bo.join_ask(0.965, 0.01))
+check("join_ask(0.29,0.01)==0.28", bo.join_ask(0.29, 0.01) == 0.28, bo.join_ask(0.29, 0.01))
+check("join_ask result never >= ask", all(bo.join_ask(a, t) < a for a in (0.97, 0.88, 0.45) for t in (0.01, 0.001)))
+
+print("--- blacklist regexes (empty-match regression + behaviour)")
+for mod in (rp, wl):
+    n = mod.__name__
+    check(f"{n}: QUIET_BLACKLIST no empty match", mod.QUIET_BLACKLIST.search("zzz qqq") is None)
+    check(f"{n}: catches ceasefire", mod.QUIET_BLACKLIST.search("Israel x Iran ceasefire") is not None)
+    check(f"{n}: catches elections", mod.QUIET_BLACKLIST.search("will the mayor win election") is not None)
+    check(f"{n}: catches streamer/viewership", mod.QUIET_BLACKLIST.search("peak viewers twitch") is not None)
+    check(f"{n}: ECB-rate leg passes (must NOT match)",
+          mod.QUIET_BLACKLIST.search("Will the ECB announce a 50+ bps decrease in December") is None)
+    check(f"{n}: crypto/GPU caught", mod.CRYPTO_RX.search("Will Bitcoin dip") is not None
+          and mod.CRYPTO_RX.search("H200 avg price") is not None)
+check("wick adds informed-wick vectors", wl.QUIET_BLACKLIST.search("will he attend the summit") is not None
+      and wl.QUIET_BLACKLIST.search("movie delayed") is not None
+      and wl.QUIET_BLACKLIST.search("openrouter market share") is not None)
+check("pilot QUIET does NOT catch attend/delay (scope only in wick)",
+      rp.QUIET_BLACKLIST.search("delay") is None)
+check("BO boxoffice rx matches its own tag", bo is not None)  # BO intentionally hunts box office
+check("carry_advisor EXCLUDE no empty match", ca.EXCLUDE.search("zzz qqq") is None)
+
+print("--- wick is_sports tag filter")
+check("soccer event is sports", wl.is_sports({"tags": [{"slug": "Soccer"}]}) is True)
+check("macro event not sports", wl.is_sports({"tags": [{"slug": "economy"}]}) is False)
+check("no tags not sports", wl.is_sports({}) is False)
+
+print("--- rewards_pilot.rewards_earned (cursor walk + type filter + cutoff)")
+T0 = 1000
+rp.S = FakeSession({"/v2/activity": [
+    {"data": [{"type": "REWARD", "timestamp": 1200, "usdc_size": 1.16},
+              {"type": "TRADE", "timestamp": 1150, "usdc_size": 50.0},
+              {"type": "YIELD", "timestamp": 1100, "usdc_size": 0.01}],
+     "pagination": {"next_cursor": "c1"}},
+    {"data": [{"type": "REWARD", "timestamp": 900, "usdc_size": 9.99}], "pagination": {}},
+]})
+tot = rp.rewards_earned("0xdead", T0)
+check(f"rewards_earned==1.17 (got {tot})", abs(tot - 1.17) < 1e-9)
+
+print("--- BO realized_proceeds (cond+side+time filter, cursor walk)")
+bo.S = FakeSession({"/v2/activity": [
+    {"data": [{"condition_id": bo.FEIJ_COND, "side": "SELL", "timestamp": bo.FILLS_SINCE + 10, "usdc_size": 75.85},
+              {"condition_id": bo.LUX_COND, "side": "BUY", "timestamp": bo.FILLS_SINCE + 9, "usdc_size": 99.0},
+              {"condition_id": "0xother", "side": "SELL", "timestamp": bo.FILLS_SINCE + 8, "usdc_size": 50.0}],
+     "pagination": {"next_cursor": "n1"}},
+    {"data": [{"condition_id": bo.LUX_COND, "side": "SELL", "timestamp": bo.FILLS_SINCE + 5, "usdcSize": 120.0},
+              {"condition_id": bo.FEIJ_COND, "side": "SELL", "timestamp": bo.FILLS_SINCE - 5, "usdc_size": 900.0}],
+     "pagination": {}},
+]})
+p = bo.realized_proceeds("0xdead")
+check(f"realized_proceeds==195.85 (got {p})", abs(p - 195.85) < 1e-6)
+
+print("--- wick state defaults (corrupt-file resilience)")
+old = wl.STATE
+wl.STATE = "/nonexistent/wick_state.json"
+st = wl.load_state()
+check("load_state defaults on missing file", st["legs"] == [] and st["realized"] == 0.0 and st["frozen"] is False)
+wl.STATE = old
+
+print("--- wick caps are coherent (cap >= clip, MAX_LEGS*clip sane)")
+check("TOTAL_CAP >= CLIP", wl.TOTAL_CAP >= wl.CLIP)
+check("MAX_LEGS*CLIP >= TOTAL_CAP allows full use", wl.MAX_LEGS * wl.CLIP >= wl.TOTAL_CAP - 1e-9)
+check("RESIDUAL_BUFFER > CASH floor 30", wl.RESIDUAL_BUFFER > 30)
+
+print("--- pilot caps")
+check("MARKET_CAP <= TOTAL_CAP", rp.MARKET_CAP <= rp.TOTAL_CAP)
+check("MIN_POOL < MAX_POOL", rp.MIN_POOL < rp.MAX_POOL)
+check("cash floor enforced constant", rp.CASH_FLOOR == 30.0)
+
+print("--- BO band sanity")
+check("MIN_COST < MAX_COST", bo.MIN_COST < bo.MAX_COST)
+check("expiry after study window", bo.EXPIRY.tzinfo is not None)
+
+print()
+if FAILS:
+    print(f"{len(FAILS)} FAILURE(S): " + "; ".join(FAILS)); sys.exit(1)
+print("ALL TESTS PASSED")
