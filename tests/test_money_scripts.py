@@ -158,6 +158,19 @@ print("--- BO band sanity")
 check("MIN_COST < MAX_COST", bo.MIN_COST < bo.MAX_COST)
 check("expiry after study window", bo.EXPIRY.tzinfo is not None)
 
+print("--- bracket-pair watcher math (read-only watcher, built 2026-12-12)")
+bp = load("bracket_pair_watch.py", "bp")
+check("rx 'at least 400m'", bp.RX_AT_LEAST.search('Will "X" Opening Weekend Box Office be at least 400m?').group(1) == "400")
+check("rx 'less than 400m'", bp.RX_LESS_THAN.search("Will X be less than 400m?").group(1) == "400")
+check("rx ignores 400m-vs-400M case", bp.RX_AT_LEAST.search("be AT LEAST 400M?") is not None)
+b_, s_ = bp.edges(("t", 0.91, 0.94, "e"), ("t", 0.06, 0.08, "e"))
+check("edges live-numbers: buy -0.02 sell -0.03", abs(b_ + 0.02) < 1e-9 and abs(s_ + 0.03) < 1e-9, (b_, s_))
+b_, s_ = bp.edges(("t", 0.90, 0.90, "e"), ("t", 0.07, 0.07, "e"))
+check("edges synthetic arb: buy +0.03", abs(b_ - 0.03) < 1e-9, b_)
+check("hysteresis thresholds sane: REARM < EDGE", bp.REARM < bp.EDGE)
+check("watcher holds no money-authority constants (no order imports)",
+      not hasattr(bp, "place") and not hasattr(bp, "client"))
+
 print()
 if FAILS:
     print(f"{len(FAILS)} FAILURE(S): " + "; ".join(FAILS)); sys.exit(1)
