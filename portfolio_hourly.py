@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""portfolio_hourly.py — hourly portfolio-value capture (indefinite cron, no end date).
+
+Appends ONE row per hour to portfolio_hourly.csv with two headline numbers on the
+same row:
+  * total_current_usdc  = raw USDC cash + every position at mark-to-market
+                          (size x current_price). Reserved-but-unfilled cash is part
+                          of `raw`, filled holdings are the positions — no double count.
+  * total_adjusted_usdc = the same book, but every position priced STRICTLY above
+                          NEAR_CERTAIN (0.97) is marked at its $1.00 redemption value
+                          instead of its mark. Reads: "if the near-certains resolve as
+                          the market prices them, what is the book worth?"
+
+Components (cash / positions mark / near-certain leg / counts) are stored alongside
+for auditability. Silent logger — no Telegram. Reads POLY_* from polymarket/.env;
+secrets never printed. Cash via CLOB balance (needs api key); positions via data-api
+v2 (no auth). NEAR_CERTAIN threshold is the only tuning knob.
+"""
+import csv
+import datetime as dt
+import os
+import sys
+import time
+
+import requests
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, "portfolio_hourly.csv")
+ENVF = os.path.join(HERE, ".env")
+DATA = "https://data-api.polymarket.com"
+NEAR_CERTAIN = 0.97     # positions priced strictly above this are marked at $1.00
+SIZE_MIN = 0.01         # ignore dust positions
+S = requests.Session()
+S.headers.update({"User-Agent": "portfolio-hourly/1.0"})
+HEADER = ["ts_utc", "cash_usdc", "positions_mark_usdc", "total_current_usdc",
+          "total_adjusted_usdc", "near_certain_uplift_usdc", "n_positions",
+          "n_near_certain", "n_redeemable"]
+
+
+def env(key, default=""):
+    try:
+        for line in open(ENVF):
+            s = line.strip()
+            if s.startswith(key + "=") and not s.startswith("#"):
+                return s.split("=", 1)[1].strip().strip('"').strip("'")
+    except OSError:
+        pass
+    return default
+
+
+def cash_usdc():
+    sys.path.insert(0, "/home/hermes/.local/lib/python3.12/site-packages")
+    from py_clob_client_v2.client import ClobClient
+    from py_clob_client_v2.clob_types import BalanceAllowanceParams, AssetType
+    pk, funder = env("POLY_PK"), env("POLY_FUNDER")
+    last = None
+    for attempt in range(3):                       # de-collide the api-key derive race
+        try:
+            c = ClobClient("https://clob.polymarket.com", chain_id=137, key=pk,
+                           signature_type=3, funder=funder)
+            c.set_api_creds(c.create_or_derive_api_key())
+            return int(c.get_balance_allowance(
+                BalanceAllowanceParams(asset_type=AssetType.COLLATERAL))["balance"]) / 1e6
+        except Exception as e:
+            last = e
+            time.sleep(12 * (attempt + 1))
+    raise last
+
+
+def positions(funder):
+    j = S.get(f"{DATA}/v2/positions", params={"user": funder, "limit": 500}, timeout=30).json()
+    return j.get("data") or []
+
+
+def main():
+    now = dt.datetime.now(dt.UTC)
+    funder = env("POLY_FUNDER")
+    raw = cash_usdc()
+    rows = positions(funder)
+    mark = adj = 0.0
+    n_pos = n_near = n_redeem = 0
+    for p in rows:
+        size = float(p.get("current_size") or 0)
+        if size <= SIZE_MIN:
+            continue
+        price = float(p.get("current_price") or 0)
+        n_pos += 1
+        if str(p.get("status", "")).upper() == "REDEEMABLE":
+            n_redeem += 1
+        mark += size * price
+        if price > NEAR_CERTAIN:
+            adj += size * 1.00
+            n_near += 1
+        else:
+            adj += size * price
+    total_now = raw + mark
+    total_adj = raw + adj
+    new = not os.path.exists(OUT)
+    with open(OUT, "a", newline="") as f:
+        w = csv.writer(f)
+        if new:
+            w.writerow(HEADER)
+        w.writerow([now.strftime("%Y-%m-%dT%H:%M:%SZ"), round(raw, 2), round(mark, 2),
+                    round(total_now, 2), round(total_adj, 2), round(total_adj - total_now, 2),
+                    n_pos, n_near, n_redeem])
+    print(f"{now:%Y-%m-%d %H:%M} UTC | CURRENT ${total_now:,.2f} "
+          f"(cash ${raw:,.2f} + positions ${mark:,.2f}) | ADJUSTED ${total_adj:,.2f} "
+          f"(+${total_adj-total_now:,.2f} from {n_near}/{n_pos} near-certain @100%)")
+
+
+if __name__ == "__main__":
+    main()
