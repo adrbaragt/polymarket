@@ -167,6 +167,13 @@ b_, s_ = bp.edges(("t", 0.91, 0.94, "e"), ("t", 0.06, 0.08, "e"))
 check("edges live-numbers: buy -0.02 sell -0.03", abs(b_ + 0.02) < 1e-9 and abs(s_ + 0.03) < 1e-9, (b_, s_))
 b_, s_ = bp.edges(("t", 0.90, 0.90, "e"), ("t", 0.07, 0.07, "e"))
 check("edges synthetic arb: buy +0.03", abs(b_ - 0.03) < 1e-9, b_)
+check("pair_ok: base + Higher Brackets accepted",
+      bp.pair_ok('"X" Opening Weekend Box Office', '"X" Opening Weekend Box Office (Higher Brackets)'))
+check("pair_ok: 5-Day / Intl siblings rejected (different underlying)",
+      not bp.pair_ok('"X" Opening Weekend Box Office', '"X" Opening Weekend Box Office (5-Day)')
+      and not bp.pair_ok('"X" Opening Weekend Box Office', '"X" Box Office (Intl)'))
+check("pair_ok: identical duplicate listings accepted",
+      bp.pair_ok('"X" Opening Weekend Box Office', '"X" Opening Weekend Box Office'))
 check("hysteresis thresholds sane: REARM < EDGE", bp.REARM < bp.EDGE)
 check("watcher holds no money-authority constants (no order imports)",
       not hasattr(bp, "place") and not hasattr(bp, "client"))

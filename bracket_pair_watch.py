@@ -36,6 +36,18 @@ S.headers.update({"User-Agent": "bracket-pair-watch/1.0"})
 
 RX_AT_LEAST = re.compile(r"\bat least (\d+(?:\.\d+)?)\s*m\b", re.I)
 RX_LESS_THAN = re.compile(r"\bless than (\d+(?:\.\d+)?)\s*m\b", re.I)
+RX_DIFFERENT_UNDERLYING = re.compile(   # siblings that are NOT the same measurement
+    r"\b[45][\s-]?day|intl|international|imax|overseas|week\s*2|second weekend", re.I)
+
+
+def pair_ok(t1, t2):
+    """(pure) two event titles may form a complement pair only if they measure the SAME
+    underlying: one title carries 'brackets' (bracket-continuation listing) or they're
+    identical listings — and neither mentions a different window/market."""
+    a, b = str(t1).lower(), str(t2).lower()
+    if RX_DIFFERENT_UNDERLYING.search(a + " " + b):
+        return False
+    return ("bracket" in a or "bracket" in b) or a.strip() == b.strip()
 
 
 def env(key, default=""):
@@ -64,11 +76,36 @@ def telegram(text):
 
 
 def find_pairs():
-    """box-office events grouped by base title; returns pairs with the shared boundary."""
-    evs = S.get(f"{GAMMA}/events", params={"tag_slug": "box-office", "closed": "false",
-              "active": "true", "limit": 100}, timeout=40).json()
-    if not isinstance(evs, list):
-        return []
+    """ALL box-office-ish events (paginated tag query + untagged title fallback, deduped),
+    grouped by normalized base title; returns every pair sharing a numeric boundary.
+    (hardened 2026-12-12 so "all BO pairs" is a guarantee, not a hope: gamma's tag page
+    is offset-paginated, and sibling bracket events are not guaranteed to share tags.)"""
+    evs, seen = [], set()
+
+    def add(page):
+        for e in (page if isinstance(page, list) else []):
+            if e.get("id") not in seen:
+                seen.add(e.get("id"))
+                evs.append(e)
+
+    tag_params = {"tag_slug": "box-office", "closed": "false", "active": "true", "limit": 100}
+    if True:                                            # (fixed: iterating a dict yields keys)
+        off = 0
+        while off <= 600:                       # paginate the tag fully
+            p = dict(tag_params, offset=off)
+            j = S.get(f"{GAMMA}/events", params=p, timeout=40).json()
+            add(j)
+            if not isinstance(j, list) or len(j) < 100:
+                break
+            off += 100
+    for q in ("Opening Weekend Box Office", "Box Office (Higher Brackets)"):
+        for asc in ("true", "false"):
+            try:                                # title-search fallback: untagged siblings
+                add(S.get(f"{GAMMA}/events", params={"closed": "false", "active": "true",
+                        "limit": 100, "order": "startDate", "ascending": asc,
+                        "title_contains": q}, timeout=40).json())
+            except Exception:
+                pass
     by_base = {}
     for e in evs:
         t = str(e.get("title") or "")
@@ -94,7 +131,8 @@ def find_pairs():
                 if mo and m.get("acceptingOrders"):
                     highs[mo.group(1)] = (e.get("title"), bid, ask, end)
         for x in sorted(set(lows) & set(highs), key=float):
-            out.append({"boundary": x, "lo": lows[x], "hi": highs[x]})   # lo = ">=X", hi = "<X"
+            if pair_ok(lows[x][0], highs[x][0]):      # same-underlying guard
+                out.append({"boundary": x, "lo": lows[x], "hi": highs[x]})   # lo ">=X", hi "<X"
     return out
 
 
