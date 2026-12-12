@@ -275,7 +275,46 @@ def sync_inventory(st, pos):
                 m["bid_matched"] = max(m.get("bid_matched", 0.0), true_inv)
             print(f"synced {m['q'][:40]}: inv +{add:.1f} sh -> {true_inv:.1f} @ avg {true_avg:.3f}")
             n += 1
+        elif true_inv < m["inv"] - 1.0:
+            # RECON GAP (sell-side analogue of the Tokyo double-book, found 2026-12-12 while
+            # auditing the day-2 explainer): state claims more shares than the chain shows.
+            # No auto-correct DOWNWARD (positions v2 can lag on the buy side), but a gap is a
+            # bug signal and must be LOUD in the cron log — the Tokyo incident and the
+            # realized drift (state 0.3263 vs chain -0.3722) were both invisible because
+            # nothing printed.
+            print(f"RECON GAP {m['q'][:40]}: state {m['inv']:.1f} sh vs on-chain {true_inv:.1f} "
+                  f"({true_inv - m['inv']:+.1f}) — check ask-walk / gone-branch booking")
+    # realized cross-check: positions v2 realized_pnl is the chain's own ledger. State drift
+    # > 50c is a bug signal (same silence problem). No auto-correct: a fully redeemed token
+    # may drop out of the positions page and make the chain sum understate legitimately.
+    rp_sum, have = 0.0, False
+    for m in st["markets"]:
+        p = pos.get(str(m.get("token"))) or {}
+        if p:
+            rp_sum += float(p.get("realized_pnl") or 0)
+            have = True
+    if have and abs(float(st.get("realized", 0.0)) - rp_sum) > 0.5:
+        print(f"RECON GAP realized: state {float(st.get('realized', 0.0)):+.2f} vs on-chain "
+              f"{rp_sum:+.2f} — check sell booking")
     return n
+
+
+def refresh_mark(m):
+    """Read-only mid refresh for legs that no longer re-center (paused). Keeps MTM, the
+    kill rule and the daily report marking inventory at the LIVE price, not the
+    pause-time mid (bug fixed 2026-12-12: Tokyo froze at 0.485 while live mid was 0.52;
+    Tel Aviv froze at 0.36 vs 0.33). Places NO quotes. Returns the new mid or None."""
+    try:
+        mid, _, _ = book_mid(m["token"])
+    except Exception:
+        return None
+    if mid is not None:
+        old = m.get("last_mid")
+        m["last_mid"] = mid
+        if old is not None and abs(mid - old) > 0.001:
+            print(f"paused-mark {m['q'][:36]}: last_mid {old} -> {mid}")
+        return mid
+    return None
 
 
 def main():
@@ -403,6 +442,11 @@ def main():
                         pass
                 m[k] = None
                 m["bid_px" if k == "bid_id" else "ask_px"] = None
+            # STALE-MARK FIX (bug found 2026-12-12 while drafting the day-2 explainer):
+            # paused legs skip re-centering below, so last_mid froze at the pause-time mid
+            # and the kill rule / MTM / daily report marked inventory at a stale price.
+            # Refresh the mark READ-ONLY — still no quotes.
+            refresh_mark(m)
             json.dump(st, open(STATE, "w"))
             continue
         # re-center
@@ -497,12 +541,15 @@ def main():
             q_state = (f"bid {m['bid_px']}" if m["bid_id"] else "no bid") + " / " + \
                       (f"ask {m['ask_px']}" if m["ask_id"] else ("no ask (no inv)" if m["inv"] < 5 else "no ask"))
             lines.append(f"  {m['q'][:44]:44s} ${m['rate']:.0f}/d  {q_state}  inv {m['inv']:.0f} @ {m['cost']:.0f}$")
-        lines.append(f"  rewards earned ${rw:.2f} | trading PnL ${trading_pnl:.2f} "
+        lines.append(f"  rewards earned ${rw:.2f} (wallet-wide — the activity API gives no "
+                     f"per-market attribution, so this includes other sleeves' share) | "
+                     f"trading PnL ${trading_pnl:.2f} "
                      f"(realized {st['realized']:+.2f}, MTM {mtm:+.2f}) | inv cost ${inv_cost:.0f}")
         verdict = ""
         if day >= PILOT_DAYS:
             net = rw + trading_pnl
-            verdict = (f"\nVERDICT (day {day}): net ${net:+.2f} — "
+            verdict = (f"\nVERDICT (day {day}): net ${net:+.2f} (rewards line is wallet-wide, "
+                       f"not pilot-only — API limitation, see daily report caveat) — "
                        + ("rewards > adverse selection: KEEP as a capped sleeve (re-arm next cycle)."
                           if net > 0 and rw > 0 else
                           "adverse selection >= rewards: RETIRE the family, exclusion stands."))

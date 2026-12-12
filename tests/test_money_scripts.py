@@ -182,6 +182,58 @@ st4 = _mkst(inv=10.0, cost=5.0)
 rp.sync_inventory(st4, {})
 check("market absent from positions left untouched", st4["markets"][0]["inv"] == 10.0)
 
+print("--- pilot recon-gap warnings (sell-side double-book visibility, 2026-12-12)")
+import contextlib
+import io
+# overbooked state (sell-side analogue of the Tokyo incident): NO downward auto-correct,
+# but the gap MUST print to the cron log (the Tokyo incident was invisible because silent)
+st5 = _mkst(inv=68.3, cost=68.3 * 0.55)
+buf = io.StringIO()
+with contextlib.redirect_stdout(buf):
+    n5 = rp.sync_inventory(st5, {"t1": {"current_size": 48.3, "avg_price": 0.55}})
+check("overbook: no downward auto-correct", n5 == 0 and st5["markets"][0]["inv"] == 68.3,
+      st5["markets"][0]["inv"])
+check("overbook: RECON GAP printed", "RECON GAP" in buf.getvalue() and "tokyo test" in buf.getvalue(),
+      buf.getvalue()[:120])
+# matching state: silent
+st6 = _mkst(inv=48.3, cost=48.3 * 0.55)
+buf2 = io.StringIO()
+with contextlib.redirect_stdout(buf2):
+    rp.sync_inventory(st6, {"t1": {"current_size": 48.3, "avg_price": 0.55}})
+check("matching state: no RECON GAP printed", "RECON GAP" not in buf2.getvalue(), buf2.getvalue()[:120])
+# realized drift > 50c: prints
+st7 = _mkst(inv=0.0)
+st7["realized"] = 10.0
+buf3 = io.StringIO()
+with contextlib.redirect_stdout(buf3):
+    rp.sync_inventory(st7, {"t1": {"current_size": 0.0, "realized_pnl": 0.0}})
+check("realized drift >50c: RECON GAP realized printed", "RECON GAP realized" in buf3.getvalue(),
+      buf3.getvalue()[:120])
+# realized within 50c: silent
+st8 = _mkst(inv=0.0)
+st8["realized"] = 0.3
+buf4 = io.StringIO()
+with contextlib.redirect_stdout(buf4):
+    rp.sync_inventory(st8, {"t1": {"current_size": 0.0, "realized_pnl": 0.0}})
+check("realized within 50c: silent", "RECON GAP" not in buf4.getvalue(), buf4.getvalue()[:120])
+
+print("--- pilot refresh_mark (stale-mark fix for paused legs, 2026-12-12)")
+_orig_bm = rp.book_mid
+rp.book_mid = lambda tok: (0.52, 0.49, 0.55)
+m7 = {"q": "tokyo test", "token": "t1", "last_mid": 0.485}
+check("refresh_mark updates frozen mark", rp.refresh_mark(m7) == 0.52 and m7["last_mid"] == 0.52,
+      m7["last_mid"])
+def _boom(tok):
+    raise Exception("book down")
+rp.book_mid = _boom
+m8 = {"q": "tokyo test", "token": "t1", "last_mid": 0.485}
+check("refresh_mark survives book error, keeps old mark", rp.refresh_mark(m8) is None
+      and m8["last_mid"] == 0.485, m8["last_mid"])
+rp.book_mid = lambda tok: (None, None, None)
+check("refresh_mark handles one-sided book (mid None)", rp.refresh_mark(m8) is None
+      and m8["last_mid"] == 0.485, m8["last_mid"])
+rp.book_mid = _orig_bm
+
 print("--- BO band sanity")
 check("MIN_COST < MAX_COST", bo.MIN_COST < bo.MAX_COST)
 check("expiry after study window", bo.EXPIRY.tzinfo is not None)
