@@ -154,6 +154,34 @@ check("MARKET_CAP <= TOTAL_CAP", rp.MARKET_CAP <= rp.TOTAL_CAP)
 check("MIN_POOL < MAX_POOL", rp.MIN_POOL < rp.MAX_POOL)
 check("cash floor enforced constant", rp.CASH_FLOOR == 30.0)
 
+print("--- pilot sync_inventory double-book guard (Tokyo 156.6-sh incident, 2026-12-12)")
+def _mkst(inv=0.0, cost=0.0, bid_id="0xbid", bid_matched=0.0):
+    return {"markets": [{"q": "tokyo test", "token": "t1", "inv": inv, "cost": cost,
+                         "bid_id": bid_id, "bid_matched": bid_matched, "ask_id": None}]}
+# the incident: positions catch up (88.3 @ 0.55) while the bid walk had only booked part;
+# the sync must bump inv to truth AND advance bid_matched so the in-oo walk cannot
+# re-book the absorbed delta (old code: 88.3 + 68.3 = 156.6)
+st = _mkst(inv=0.0, cost=0.0, bid_matched=20.0)
+n = rp.sync_inventory(st, {"t1": {"current_size": 88.3, "avg_price": 0.55}})
+m = st["markets"][0]
+check("sync bumps inv to on-chain truth", n == 1 and abs(m["inv"] - 88.3) < 1e-9, m["inv"])
+check("sync cost = inv x on-chain avg", abs(m["cost"] - 88.3 * 0.55) < 1e-6, m["cost"])
+check("bid_matched advanced by absorbed delta", abs(m["bid_matched"] - 88.3) < 1e-9, m["bid_matched"])
+new = 88.3 - m["bid_matched"]   # what the in-oo walk would book next run
+check("in-oo walk books NOTHING more (no double-book)", new <= 0.5, new)
+# no bump when on-chain <= state
+st2 = _mkst(inv=90.0, cost=90.0 * 0.55)
+n2 = rp.sync_inventory(st2, {"t1": {"current_size": 88.3, "avg_price": 0.55}})
+check("no bump when on-chain <= state", n2 == 0 and st2["markets"][0]["inv"] == 90.0)
+# no tracked bid: bump still works, no KeyError
+st3 = _mkst(bid_id=None)
+rp.sync_inventory(st3, {"t1": {"current_size": 50.0, "avg_price": 0.5}})
+check("bump without tracked bid id", abs(st3["markets"][0]["inv"] - 50.0) < 1e-9)
+# missing market in positions: untouched
+st4 = _mkst(inv=10.0, cost=5.0)
+rp.sync_inventory(st4, {})
+check("market absent from positions left untouched", st4["markets"][0]["inv"] == 10.0)
+
 print("--- BO band sanity")
 check("MIN_COST < MAX_COST", bo.MIN_COST < bo.MAX_COST)
 check("expiry after study window", bo.EXPIRY.tzinfo is not None)

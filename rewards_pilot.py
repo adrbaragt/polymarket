@@ -244,6 +244,40 @@ def rewards_earned(funder, since_ts):
     return total
 
 
+def sync_inventory(st, pos):
+    """Reconcile per-market inv/cost vs positions v2 (ground truth, bump UP only;
+    downward moves stay owned by the ask-fill walk because positions can lag).
+
+    DOUBLE-BOOK GUARD (bug fixed 2026-12-12, Tokyo 156.6-sh incident): the bump
+    absorbs `add` shares of fills the bid walk never booked, but if it left
+    bid_matched untouched the in-oo walk later re-books that same delta on the
+    still-listed order (inv = 88.3 + 68.3 = 156.6, ~$7 of false loss). After a bump
+    we set bid_matched = max(bid_matched, true_inv): everything up to on-chain size is
+    treated as already booked. If `add` actually came from a vanished earlier order,
+    a genuine fresh fill on the new order may wait one cycle for the next sync bump —
+    self-healing, and the walk can never double-book. Returns the number of markets
+    bumped.
+    """
+    n = 0
+    for m in st["markets"]:
+        p = pos.get(str(m.get("token"))) or {}
+        true_inv = float(p.get("current_size") or 0)
+        if true_inv > m["inv"] + 1.0:
+            true_avg = float(p.get("avg_price") or 0) or (m["cost"] / m["inv"] if m["inv"] else 0.0)
+            add = true_inv - m["inv"]
+            m["inv"], m["cost"] = true_inv, m["cost"] + add * true_avg
+            # Invariant after a sync: everything up to on-chain size is treated as
+            # already booked, so the in-oo walk (new = matched - bid_matched) cannot
+            # re-book the absorbed delta. max() (not +=) keeps bid_matched honest when
+            # positions v2 lags on the buy side: then the sync sees no growth, leaves
+            # bid_matched alone, and the walk books the genuine late fill exactly once.
+            if m.get("bid_id"):
+                m["bid_matched"] = max(m.get("bid_matched", 0.0), true_inv)
+            print(f"synced {m['q'][:40]}: inv +{add:.1f} sh -> {true_inv:.1f} @ avg {true_avg:.3f}")
+            n += 1
+    return n
+
+
 def main():
     st = json.load(open(STATE)) if os.path.exists(STATE) else {}
     now = dt.datetime.now(dt.UTC)
@@ -298,14 +332,7 @@ def main():
         _pos = {str(p.get("token_id")): p for p in (_pos.get("data") or [])}
     except Exception:
         _pos = {}
-    for m in st["markets"]:
-        p = _pos.get(str(m.get("token"))) or {}
-        true_inv = float(p.get("current_size") or 0)
-        if true_inv > m["inv"] + 1.0:
-            true_avg = float(p.get("avg_price") or 0) or (m["cost"] / m["inv"] if m["inv"] else 0.0)
-            add = true_inv - m["inv"]
-            m["inv"], m["cost"] = true_inv, m["cost"] + add * true_avg
-            print(f"synced {m['q'][:40]}: inv +{add:.1f} sh -> {true_inv:.1f} @ avg {true_avg:.3f}")
+    sync_inventory(st, _pos)
     json.dump(st, open(STATE, "w"))
 
     # --- reconcile fills on existing orders, then re-quote
