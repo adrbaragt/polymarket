@@ -162,11 +162,13 @@ The only sanctioned two-sided quoting on the book, and it is a **pilot, not a bu
 - **Known interactions:** pilot BUYs reserve cash the fast-carry core recycles. If a
   high-velocity recycle needs the cash (e.g. a cascade redeploy), the pilot bids are the
   first thing cancelled — carry outranks rewards, always.
-- **Manual buys are pilot inventory (owner-ruled 2026-12-12):** the wallet is one fungible
-  book — a manual buy in a pilot market is indistinguishable from a pilot fill, so it IS
-  pilot inventory (ask cycles may sell it; PnL stays in the wallet). Position-sync treats
-  positions-v2 as ground truth, so the ledger always reflects the true shared holding;
-  there is no per-source sub-ledger and none is wanted ("one book, one strategy").
+- **One fungible wallet, one strategy (owner-ruled 2026-12-12):** the wallet holds one
+  fungible balance per token — any fill in a pilot market IS pilot inventory (positions-v2
+  is ground truth for holdings; no per-source sub-ledger). **Provenance of a fill is never
+  assumed:** it is reconciled on-chain (activity TRADE rows) before it is attributed. An
+  earlier version of this rule wrongly called a dropped pilot fill a "user manual buy" —
+  the real lesson is that an unexplained ledger/wallet gap is a bug signal, investigate it,
+  never paper over it with a manual-trade story.
 
 ### 5.6 Strategy-family review (Dec-11 2026, measured — settle future "why not X?" here)
 | Family | Verdict | Evidence |
