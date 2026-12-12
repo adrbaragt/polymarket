@@ -310,6 +310,7 @@ def main():
 
     # --- reconcile fills on existing orders, then re-quote
     for m in st["markets"]:
+        paused = bool(m.get("paused"))
         # fills on bid
         if m["bid_id"] and m["bid_id"] in oo:
             o = oo[m["bid_id"]]
@@ -364,6 +365,19 @@ def main():
                 m["cost"] = max(0.0, m["cost"] - sold * avg)
                 print(f"banked late ask fill {m['q'][:36]} -{sold:.1f} sh @ {px}")
             m["ask_id"], m["ask_px"], m["ask_matched"] = None, None, 0
+        if paused:
+            # pause (owner-ruled 2026-12-12, weather legs): fills banked above; cancel any
+            # resting quote once, then no re-center / no new quotes. Inventory held to resolution.
+            for k in ("bid_id", "ask_id"):
+                if m.get(k) and m[k] in oo:
+                    try:
+                        c.cancel_orders([m[k]])
+                    except Exception:
+                        pass
+                m[k] = None
+                m["bid_px" if k == "bid_id" else "ask_px"] = None
+            json.dump(st, open(STATE, "w"))
+            continue
         # re-center
         mid, bb, ba = book_mid(m["token"])
         if mid is None:
