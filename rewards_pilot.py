@@ -42,12 +42,14 @@ GAMMA = "https://gamma-api.polymarket.com"
 CLOB = "https://clob.polymarket.com"
 DATA = "https://data-api.polymarket.com"
 PILOT_DAYS = 7
-TOTAL_CAP = 150.0
+TOTAL_CAP = 250.0           # owner-raised 150 -> 250 on 2026-12-12 for the weather-leg expansion
 MARKET_CAP = 50.0
 CASH_FLOOR = 30.0
 KILL_TRADING_PNL = -20.0
 MIN_POOL = 3.0
-MAX_POOL = 60.0           # pool size proxies market heat; hot pools = hot adverse selection
+MAX_POOL = 80.0           # pool size was a heat proxy, but weather pools are big because MANY
+                          # makers quote exogenous underlyings (no news adverse-selection) — owner
+                          # raised cap 2026-12-12 to admit the Dec-14 Tokyo/Tel-Aviv temp markets
 REPORT_HOUR = 21          # UTC
 QUIET_BLACKLIST = re.compile(
     r"trump|biden|xi |hug|kiss|testif|congress|impeach|resign|elect|mayor|senat|"
@@ -287,6 +289,25 @@ def main():
     def headroom():
         return min(TOTAL_CAP, raw - CASH_FLOOR) - inv_cost - open_notional() - placed_this_run[0]
 
+    # --- inventory sync vs positions (recon-gap fix 2026-12-12): a bid that fills FULLY
+    # drops out of get_open_orders() before the next run and the "gone" branch below forgot
+    # the shares (cost the ledger the Suez 60.6-sh fill). Positions are ground truth: bump
+    # inv/cost up to them; downward moves stay owned by the ask-fill walk (positions can lag).
+    try:
+        _pos = S.get(f"{DATA}/v2/positions", params={"user": funder, "limit": 100}, timeout=30).json()
+        _pos = {str(p.get("token_id")): p for p in (_pos.get("data") or [])}
+    except Exception:
+        _pos = {}
+    for m in st["markets"]:
+        p = _pos.get(str(m.get("token"))) or {}
+        true_inv = float(p.get("current_size") or 0)
+        if true_inv > m["inv"] + 1.0:
+            true_avg = float(p.get("avg_price") or 0) or (m["cost"] / m["inv"] if m["inv"] else 0.0)
+            add = true_inv - m["inv"]
+            m["inv"], m["cost"] = true_inv, m["cost"] + add * true_avg
+            print(f"synced {m['q'][:40]}: inv +{add:.1f} sh -> {true_inv:.1f} @ avg {true_avg:.3f}")
+    json.dump(st, open(STATE, "w"))
+
     # --- reconcile fills on existing orders, then re-quote
     for m in st["markets"]:
         # fills on bid
@@ -305,10 +326,10 @@ def main():
             new = matched - m.get("ask_matched", 0.0)
             if new > 0.5:
                 avg = m["cost"] / m["inv"] if m["inv"] else 0.0
-                m["realized"] += new * (float(o["price"]) - avg)
-                m["inv"] -= new
-                m["cost"] = max(0.0, m["cost"] - new * avg)
-                m["ask_sold"] += new * float(o["price"])
+                st["realized"] += new * (float(o["price"]) - avg)   # bug fix 2026-12-11: was m[...]
+                m["inv"] -= new                                     # (KeyError crashed every run
+                m["cost"] = max(0.0, m["cost"] - new * avg)         #  since the first ask fill)
+                st["ask_sold"] += new * float(o["price"])
                 m["ask_matched"] = matched
                 json.dump(st, open(STATE, "w"))
         # stale/gone orders -> forget ids (fills above already banked)
