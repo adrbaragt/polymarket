@@ -166,6 +166,26 @@ fills + verified resolutions, i.e. the grading instrument for the paper engines.
    betting repo: stdlib-only, csv.DictReader for CSVs, never awk -F, on it,
    `spread` is absolute points, `competitive`→`race_closeness` rename is ours,
    filter never by market-level tag).
+7. **GOTCHA — the FINAL print is often a dead book, not a resolution** (verified
+   2026-12-12, FLB pin estimate): ~40% of final snapshots of decisively resolved
+   markets are the dead-book pattern `bid 0.0 / ask 1.0` (book went dark, e.g.
+   5,931 of 15,139). The last-bid rule in GOTCHA 1 therefore over-labels dark books
+   as RESOLVED_NO. Prefer Gamma `outcome_prices` at the final snapshot —
+   `op[0] >= 0.97` / `<= 0.03` (op order = `outcomes` order; tracked token = first
+   outcome) — and when deriving a *resolution timestamp* require a genuine
+   convergence print (LOSE side: `bid <= 0.03 AND ask <= 0.05`; a dead book's
+   0.0/1.0 would otherwise fake the crossing). `outcomes`/`clob_token_ids` in this
+   DB are pipe-joined text (`'Yes | No'`), NOT JSON — the JSON-string gotcha is
+   Gamma-API-side only.
+8. **GOTCHA — mixing timestamp formats in comparisons** (verified 2026-12-12):
+   `captured_at` is ISO with `T` and `+00:00`, but `datetime()`/`strftime()` output
+   is space-separated without offset. Comparing raw `captured_at <=
+   datetime(expr)` is LEXICOGRAPHICALLY WRONG (`'T'` (0x54) > `' '` (0x20) shifts
+   every boundary by up to a day — it silently collapsed four horizons into one in
+   the first FLB run). Always normalize BOTH sides:
+   `strftime('%Y-%m-%d %H:%M:%S', captured_at) <=
+   strftime('%Y-%m-%d %H:%M:%S', datetime(expr))`. Raw-to-raw compares (both
+   columns from the table) are fine — same format.
 
 ---
 
@@ -196,6 +216,22 @@ election markets, Nov–Dec 2026) — these are *measured* regularities on this 
 6. All of the above were measured on **election** markets at hourly resolution.
    Crypto/macro books behave differently (5-min marks, wider flow). Re-measure
    before porting a threshold.
+7. **Pin EV by price band — hold-to-resolution calibration** (measured 2026-12-12,
+   `pmovement/flb_pin_estimate.py`, 2,451 sustained-crossing resolved markets,
+   entry = two-sided book in the 36h window before T-{1,2,3,7}d, maker bid entry):
+   favorite-side pin EV/100sh at bid >= 0.80 is **+$4 to +9 at every horizon**
+   (0.80-0.90: 89-94% hit, +4.3..+8.9; 0.90-0.97: 99.3-99.8% hit, +4.7..+5.2,
+   n=440-665) — the favourite is underpriced; a pin there is free carry. The
+   10-20c LONGSHOT pin (bid ~0.15) wins only 8-15%: EV -6.7/-0.5/-0.9/-4.7 per
+   100sh at T-1/2/3/7d (n=36-43) — no edge, fairly-to-overpriced. Mid-band
+   "favourites" (0.50-0.80) are ~fair at 1-2d and NEGATIVE at 3-7d (0.70-0.80:
+   -9.2 at T-3d n=23; -19.6 at T-7d n=28) — the pin-tolerant edge zone for a
+   quiet-market MM pilot is bid >= 0.80. Maker's-curse cut (T-3d, fav 0.70-0.95):
+   dip-to-bid fills (n=272) still +4.3/100 — scares revert in the high band,
+   unlike the mid-level dip fills in fact 2. Caveats: election crowd flow
+   (structural markets may skew further in the favourite's favour); survivor set
+   (book must converge through the path — dead-book pins excluded); small n in
+   mid bands.
 
 ---
 
