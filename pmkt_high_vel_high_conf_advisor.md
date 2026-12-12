@@ -171,6 +171,11 @@ The only sanctioned two-sided quoting on the book, and it is a **pilot, not a bu
 | Perps/funding carry | **Excluded** | Basis carry ≈ 4–12¢/day at sleeve scale — two orders of magnitude below the book's velocity per unit of new operational risk (funding flips, liquidations, venue funding). |
 | Hedging overlays | **Excluded, one exception** | Paying ~1%/cycle certainly to insure tails measured 0/149 & 185/185 taxes ~15% of yield. Revisit only if a single scenario ever threatens **>20% of equity** (current max ≈ 11%). |
 
+### 5.7 Crash-wick GTC ladder sleeve (armed Dec-12 2026, owner-approved — `wick_ladder.py`)
+Parks otherwise-idle cash as **deep post-only buys (0.86–0.92) under near-certain short-dated legs**: fav-side bid ≥ 0.965, resolves 6h–12d, volume ≥ $2k. Fill = 8–14% in hours if it's a panic wick; zero cost otherwise. Cron `22 */6`.
+Caps & guards: ≤ $125 / ≤ 5 legs / $25 clip; one leg per EVENT and **whole-event exclusion of anything on our book** (positions, resting orders, pilot events — a sibling band is the same scenario, not a diversifier); cash guard keeps raw − all reserves ≥ $50 and **cancels ladders first when carry/pilot need cash**. Fills held to resolution (no stops); kill: sleeve realized < −$25 → cancel + freeze.
+Informed-wick doctrine: a wick is only buyable where one headline cannot flip the truth — CB-rate/data bands, weather. Blacklist beyond §5.5's adds `attend|summit|delay|openrouter|market share|certif|speaker|hormuz|trends` (attendance/news/leaderboard markets: there the wick IS the information). Measured on-chain stable yield (Polygon Morpho 3.8% / Aave ~3%) was rejected as parking at sleeve scale: < $1/mo on $171 vs one wick fill.
+
 ---
 
 ## 6. Execution mechanics (verified against the live API — the bug-free way)
