@@ -169,6 +169,7 @@ The only sanctioned two-sided quoting on the book, and it is a **pilot, not a bu
   earlier version of this rule wrongly called a dropped pilot fill a "user manual buy" —
   the real lesson is that an unexplained ledger/wallet gap is a bug signal, investigate it,
   never paper over it with a manual-trade story.
+- **Pause mechanism (owner-ruled 2026-12-12):** a market can be flagged `paused` in state — fills still bank, resting quotes are cancelled, it is NOT re-quoted, inventory held to resolution. Used to halt the Tokyo/Tel-Aviv weather legs after a forecast-driven repricing dropped Tel-Aviv ~13% in 6h. **Weather-MM lesson:** "exogenous underlying" is weaker than assumed — city-temperature forecasts move intraday, so a re-centering MM in a trending weather market buys more into the fall (Tokyo stacked to 156 sh avg 0.550 vs mid 0.485 via repeated re-quotes). Weather is a directional forecast bet in an MM costume; do not size it as carry, and pause rather than fight a forecast shift.
 
 ### 5.6 Strategy-family review (Dec-11 2026, measured — settle future "why not X?" here)
 | Family | Verdict | Evidence |
