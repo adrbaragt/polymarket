@@ -37,3 +37,13 @@ tests/__pycache__/
 bracket_pair_watch_state.json
 portfolio_hourly.csv
 portfolio_hourly.log
+
+# databases — data lives on disk, repo keeps code (belt-and-braces, betting-repo rule)
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+ladder/data/
+
+# pmovement runtime state
+pmovement/disk_watch_state.json
