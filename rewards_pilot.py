@@ -12,7 +12,10 @@ Governance (skill 55.5):
   * markets: quiet + dated (24h-14d), non-sports, non-negRisk, no crypto/GPU,
     no news-event legs (elections, testimony, earnings, tweet/phrasemarkets),
     reward pool $3-60/day (cap = quiet-market proxy), reward minSize fits the
-    slice, mid in [0.10, 0.90];
+    slice, mid in [0.70, 0.90] — pilot token must be the FAVORITE (owner-ruled
+    2026-12-13 post-kill: the Tel Aviv kill was a mid-band 0.44 pin; FLB measured
+    mid-band hold-to-resolution pins -9..-20/100sh at 3-7d vs +4..+9/100sh for
+    favorite bid >= 0.80);
   * quoting: maker-only (post-only, v3 fee fallback), re-centered on the live
     mid every run (cron ~30 min); bids first (inventory forms from fills), asks
     added once inventory >= minSize (you can only sell what you hold);
@@ -27,6 +30,7 @@ State: rewards_pilot_state.json. Report data: REWARD/YIELD + REDEEM activity.
 """
 import datetime as dt
 import json
+import math
 import os
 import re
 import sys
@@ -46,6 +50,10 @@ TOTAL_CAP = 250.0           # owner-raised 150 -> 250 on 2026-12-12 for the weat
 MARKET_CAP = 50.0
 CASH_FLOOR = 30.0
 KILL_TRADING_PNL = -20.0
+# Owner-ruled exit ladder (2026-12-13, Tel Aviv 18C): maker SELL of full inventory at
+# best_bid + EXIT_CENT, re-posted to track a FALLING bid at most once per hour.
+EXIT_CENT = 0.01
+EXIT_REARM_SECONDS = 3600.0
 MIN_POOL = 3.0
 MAX_POOL = 80.0           # pool size was a heat proxy, but weather pools are big because MANY
                           # makers quote exogenous underlyings (no news adverse-selection) — owner
@@ -158,7 +166,12 @@ def select_markets():
             if not (24 <= hrs <= 14 * 24):
                 continue
             mid = (bid + ask) / 2
-            if not (0.10 <= mid <= 0.90) or not (0.002 <= ask - bid <= 0.06):
+            # FAVORITE-ONLY (owner-ruled 2026-12-13, post-kill): the pilot quotes the
+            # YES token, so this mid IS the pilot token's mid — require the pilot token
+            # to be the favorite. The kill (Tel Aviv 18C, mid-band 0.44 pin, -22.4 on
+            # the leg) was exactly the excluded class; FLB measured mid-band pins
+            # -9..-20/100sh at 3-7d vs +4..+9/100sh for favorite bid >= 0.80.
+            if not (0.70 <= mid <= 0.90) or not (0.002 <= ask - bid <= 0.06):
                 continue
             slug = mm.get("slug")
             if not slug:
@@ -317,6 +330,33 @@ def refresh_mark(m):
     return None
 
 
+def exit_ask_price(bb):
+    """Best maker exit ask: one cent above the best bid. Post-only (never crosses the
+    spread, so zero fees) and the cheapest price at which we can exit as a maker.
+    None on a dead book (no bid side to anchor to)."""
+    if bb is None:
+        return None
+    return round(bb + EXIT_CENT, 3)
+
+
+def exit_ask_stale(want_exit, ask_px, last_ts, now):
+    """True when the resting exit ask should be cancelled and re-posted: the bid fell
+    far enough that the ask is now unreachable (best-maker price dropped >= half a cent
+    under it) AND the owner-ruled hourly re-arm cadence has elapsed since the last
+    (re)post. A RISING bid is never stale — the old ask is then the best ask and fills."""
+    if want_exit is None or ask_px is None:
+        return False
+    if not (want_exit < float(ask_px) - 0.005):
+        return False
+    return now - float(last_ts or 0) >= EXIT_REARM_SECONDS
+
+
+def exit_size(inv):
+    """Full remaining inventory, floored to 0.1 sh — never oversell the on-chain size
+    (a round UP would reject the order: cannot sell more than you hold)."""
+    return math.floor(inv * 10 + 1e-9) / 10.0
+
+
 def main():
     st = json.load(open(STATE)) if os.path.exists(STATE) else {}
     now = dt.datetime.now(dt.UTC)
@@ -447,6 +487,35 @@ def main():
             # and the kill rule / MTM / daily report marked inventory at a stale price.
             # Refresh the mark READ-ONLY — still no quotes.
             refresh_mark(m)
+            json.dump(st, open(STATE, "w"))
+            continue
+        if m.get("exit_ladder"):
+            # OWNER-RULED EXIT (2026-12-13, Tel Aviv 18C): sell the FULL remaining
+            # inventory as a MAKER — one cent above the best bid (best maker price,
+            # post-only, zero fees). Re-posted to track a FALLING bid, at most once
+            # per hour (owner-ruled cadence). No bid is ever placed in exit mode
+            # (no re-entry into the market we are exiting). Fills are booked by the
+            # ask walk / gone-branch above, which runs before this branch.
+            mid, bb, ba = book_mid(m["token"])
+            if mid is not None:
+                m["last_mid"] = mid
+            want_exit = exit_ask_price(bb)
+            if exit_ask_stale(want_exit, m.get("ask_px"), m.get("last_exit_ts"), time.time()):
+                if m["ask_id"] and m["ask_id"] in oo:
+                    try:
+                        c.cancel_orders([m["ask_id"]])
+                        oo.pop(m["ask_id"], None)
+                    except Exception:
+                        pass
+                m["ask_id"], m["ask_px"], m["ask_matched"] = None, None, 0
+            if m["ask_id"] is None and want_exit is not None and m["inv"] >= 5:
+                size = exit_size(m["inv"])
+                if size >= 5:
+                    oid = place(c, m["token"], "SELL", want_exit, size)
+                    if oid:
+                        m["ask_id"], m["ask_px"], m["ask_matched"] = oid, want_exit, 0.0
+                        m["last_exit_ts"] = time.time()
+                        print(f"exit-ladder {m['q'][:36]}: SELL {size} sh @ {want_exit}")
             json.dump(st, open(STATE, "w"))
             continue
         # re-center

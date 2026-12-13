@@ -234,6 +234,52 @@ check("refresh_mark handles one-sided book (mid None)", rp.refresh_mark(m8) is N
       and m8["last_mid"] == 0.485, m8["last_mid"])
 rp.book_mid = _orig_bm
 
+print("--- pilot exit ladder (owner-ruled maker exit, 2026-12-13)")
+import time as _time
+_NOW = _time.time()
+check("exit_ask_price = bid + 1c (maker, never crosses)", rp.exit_ask_price(0.27) == 0.28,
+      rp.exit_ask_price(0.27))
+check("exit_ask_price half-cent book", rp.exit_ask_price(0.275) == 0.285, rp.exit_ask_price(0.275))
+check("exit_ask_price dead book -> None", rp.exit_ask_price(None) is None)
+check("stale: bid fell 1c, cadence elapsed", rp.exit_ask_stale(0.27, 0.28, 0, _NOW) is True)
+check("stale: bid fell 1c, cadence NOT elapsed (hourly gate)",
+      rp.exit_ask_stale(0.27, 0.28, _NOW - 1800, _NOW) is False)
+check("not stale: bid unchanged (ask still AT best-maker price)",
+      rp.exit_ask_stale(0.28, 0.28, 0, _NOW) is False)
+check("not stale: bid ROSE (old ask is now the best ask, let it fill)",
+      rp.exit_ask_stale(0.29, 0.28, 0, _NOW) is False)
+check("not stale: no ask resting", rp.exit_ask_stale(0.27, None, 0, _NOW) is False)
+check("not stale: dead book", rp.exit_ask_stale(None, 0.28, 0, _NOW) is False)
+check("exit_size floors to 0.1 (never oversell)", rp.exit_size(102.995238) == 102.9,
+      rp.exit_size(102.995238))
+check("exit_size whole-tenth unchanged", rp.exit_size(103.0) == 103.0)
+check("exit_size float dust", rp.exit_size(7.5133) == 7.5, rp.exit_size(7.5133))
+
+print("--- pilot select_markets favorite-only filter (post-kill, 2026-12-13)")
+import datetime as _dt
+_end = (_dt.datetime.now(_dt.UTC) + _dt.timedelta(days=3)).strftime("%Y-%m-%dT%H:%M:%SZ")
+rp.S = FakeSession({
+    "/events": [
+        [{"id": "e1", "title": "Central bank decision in December", "tags": [], "markets": [
+            {"acceptingOrders": True, "question": "Will the bank make no change in December",
+             "slug": "fav-no-change", "endDate": _end, "bestBid": 0.86, "bestAsk": 0.88},
+            {"acceptingOrders": True, "question": "Will the GDP band hit 0.2 to 0.3",
+             "slug": "los-midband", "endDate": _end, "bestBid": 0.44, "bestAsk": 0.46},
+        ]}],
+    ],
+    "/markets": [
+        [{"clobRewards": [{"rewardsDailyRate": 10}], "rewardsMinSize": 20, "rewardsMaxSpread": 45,
+          "outcomes": '["Yes","No"]', "clobTokenIds": '["111","222"]', "conditionId": "0xcfav"}],
+        [{"clobRewards": [{"rewardsDailyRate": 10}], "rewardsMinSize": 20, "rewardsMaxSpread": 45,
+          "outcomes": '["Yes","No"]', "clobTokenIds": '["333","444"]', "conditionId": "0xclos"}],
+    ],
+})
+_picks = rp.select_markets()
+_slugs = [p["slug"] for p in _picks]
+check("favorite (mid 0.87) selected", "fav-no-change" in _slugs, _slugs)
+check("mid-band (mid 0.45) EXCLUDED (favorite-only rule)", "los-midband" not in _slugs, _slugs)
+check("picks carry the YES token", all(p["token"] == "111" for p in _picks), _picks)
+
 print("--- BO band sanity")
 check("MIN_COST < MAX_COST", bo.MIN_COST < bo.MAX_COST)
 check("expiry after study window", bo.EXPIRY.tzinfo is not None)

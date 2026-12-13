@@ -144,7 +144,9 @@ The only sanctioned two-sided quoting on the book, and it is a **pilot, not a bu
   pilot answers with money: do rewards exceed the adverse selection two-sided quoting buys?
 - **Caps:** total footprint ≤ **$150** (inventory + resting quotes), per-market ≤ **$50**,
   ≤ 3 markets; the $30 floor (R3) is re-checked every run, including same-run placements.
-- **Market eligibility — quiet dated only:** non-sports, mid 0.10–0.90, 24h–14d to end,
+- **Market eligibility — quiet dated only:** non-sports, mid 0.70–0.90 with the
+  pilot token as the **favorite** (owner-ruled 2026-12-13 post-kill; was 0.10–0.90),
+  24h–14d to end,
   spread 0.2–6¢, pool **$3–60/day** (pool size is a heat proxy — hot pools concentrate
   adverse selection), reward minSize fits the slice, and a hard blacklist of news-event
   classes: elections/candidates/polls, testimony, earnings, streamer/viewership live
@@ -157,6 +159,17 @@ The only sanctioned two-sided quoting on the book, and it is a **pilot, not a bu
   inventory to redemption; (b) quoted ≥3 days but $0 rewards credited → eligibility
   mismatch, freeze; (c) day 7: verdict = rewards vs trading PnL, then wind down.
   Net > 0 → keep as a capped re-armable sleeve; net ≤ 0 → family retired, exclusion stands.
+- **Post-kill amendment (owner-ruled 2026-12-13, unfrozen 09:51 UTC):** the kill rule
+  fired 00:08:04 (trading PnL −$23.47 < −$20; the Tel Aviv 18°C mid-band pin was marked
+  0.36→0.225 overnight — 95% of the loss — while the structural legs netted +$1.52;
+  `pilot_kill_summary.pdf`). Unfrozen with: (1) favorite-only selection above;
+  (2) Canada GDP leg dropped (mid 0.515, 0 inv); (3) **Tel Aviv maker exit ladder** —
+  SELL the full inventory at best_bid + 1¢ (post-only, zero fees), re-posted to track a
+  FALLING bid at most once/hour; no bid ever on an exit-ladder leg (no re-entry);
+  (4) kill line unchanged, day-7 verdict Dec 17 21:00 reachable again. The high pools on
+  the weather legs ($63–77/day) were the trap: pool size ∝ how hard the book is to quote
+  ∝ forecast-revision adverse selection — selection on pool rate was anti-correlated
+  with safety.
 - **Reporting:** daily Telegram (~21:00 UTC) — per-market quote state, inventory, rewards
   earned, trading PnL. Day-7 message carries the VERDICT line.
 - **Known interactions:** pilot BUYs reserve cash the fast-carry core recycles. If a
