@@ -42,6 +42,14 @@ Endpoints: `GET /events`, `GET /events/keyset`, `GET /markets`, `GET /markets/ke
   `GET /events/keyset?limit=50&after_cursor=<next_cursor>`.
   Response shape: `{"events": [...], "next_cursor": "..."}` — note the wrapper
   key; `/events/keyset` does NOT return a bare list like `/events` does.
+- **GOTCHA — `order=endDate&ascending=true` pagination is flooded by crypto/daily
+  binaries at the early offsets (verified 2026-12-13).** A day-window containing 500+
+  crypto 5-min/1-hour/daily "up-or-down" and "dip to $X" markets buries the
+  structural/dated candidates past offset ~1000–1500, so a scan returns a misleading
+  "zero candidates." When hunting structural markets: narrow `end_date_min/max` to the
+  exact target dates (this skips the ocean entirely) or paginate deep (≥1500), and check
+  the row distribution by endDate/class before trusting a zero. "No candidates" from a
+  paginated scan is a filter/ordering suspect before it is a market fact.
 
 ### 2.2 Filtering traps
 - **GOTCHA — `tag_slug` is SILENTLY IGNORED on `/markets`.** A completely fake tag
@@ -251,6 +259,14 @@ election markets, Nov–Dec 2026) — these are *measured* regularities on this 
    apply to every engine, paper or otherwise).
 5. **Timestamps.** Everything epoch-seconds or ISO-8601 UTC. `captured_at` carries
    `+00:00`; Gamma `endDate` is naive — convert explicitly.
+6. **Exclusion nets must cover the whole class, not the exemplars (verified 2026-12-13).**
+   A "safe/structural" scan whose crypto screen omits `xrp`/`ripple` (and the other
+   tickers) and whose sports screen misses team-name/league patterns ("…SC", "win the
+   match", "Exact Score") will silently promote banned classes into the candidate set —
+   a naive velocity ranking then surfaces crypto as a "safe" park. Test every exclusion
+   regex against known members of the class it excludes, exactly as you verify a filter
+   actually filters (§2.2). Weather/forecast buckets are a third class that slips through
+   a title-only screen — exclude on the underlying, not just the title.
 
 ---
 

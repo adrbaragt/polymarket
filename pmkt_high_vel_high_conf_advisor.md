@@ -43,6 +43,7 @@ Two identities govern every decision:
 | R9 | **Secrets never appear in logs, output, messages, or commits.** POLY_PK, API creds, Telegram token/chat, perps credentials: read at runtime, never echoed. | Operational security. |
 | R10 | **Crontab is append-only** (after a backup copy): never rewrite or reorder existing lines from a bot. | Auditability of automated execution. |
 | R11 | **Idle is a position.** When cash frees (fill, resolution, redemption), hunt the same day. If nothing qualifies, say so explicitly and park; never force a sub-band trade. | Velocity mandate + anti-forcing. |
+| R12 | **Maker-order ops are FREE — never disqualify a trade on operational friction.** Placing, monitoring, and reconciling maker orders is automated (cron/code); there is no marginal labour cost. Pass / stay idle ONLY for: (a) no candidate that is both safe and +EV, (b) a risk-limit breach (tail, cap, correlation), (c) capital unavailable. Manage operational risk (ledger bugs, missed fills) with *process* — tests, on-chain reconciliation, invariants — never by refusing to trade. A small-but-safe +EV position is worth taking; "~$1 isn't worth the effort" is not a reason. | Owner-ruled 2026-12-13. Refines R11: "idle is a position" applies only when no safe/edge candidate exists or risk/capital blocks deployment — never when a qualifying candidate exists but looks like too much work for too little return. |
 
 ---
 
@@ -284,3 +285,82 @@ approaching (never equal to) 100%, with the honest framing always stated: **the 
 loss risk is exactly the tail we are being paid to warehouse, sized so that no single
 scenario can break more than one leg.** The compounding comes from recycle discipline —
 the same dollar farming 40+ premiums a month — not from any single market's answer.
+
+---
+
+## 10. Incident & lesson log (operational mistakes — read before repeating a pattern)
+
+A running record of real-money operational incidents: what happened, root cause, the fix
+applied, and the durable lesson. Newest first. Cite the date. The point is prevention —
+before building any new order-lifecycle, reconciliation, or scan code, check whether a
+past incident already covers the failure mode.
+
+### 2026-12-13 — Tel Aviv "phantom shares" re-sell loop (orphaned fill)
+- **What happened:** the Tel Aviv 18°C exit-ladder SELL (102.9 sh @ 0.29) filled on-chain,
+  but the pilot ledger never booked it. A stale re-post had cleared the order id
+  (`ask_id=None`, `ask_matched=0`) without banking the in-flight fill, orphaning it. State
+  still showed 103 sh with no tracked order → every cron run tried to re-sell shares it no
+  longer held → repeated `not enough balance / allowance` rejections + a permanent RECON GAP.
+- **Root cause:** order-id lifecycle bug — cancel→re-post resets `ask_id`/`ask_matched`
+  *before* the fill is booked; a fill landing on the old id is lost to the ledger.
+- **Fix:** reconciled state to on-chain truth via `book_sell` (exit loss routed to
+  `dead_realized`; invariant tested: a dead-leg exit never moves structural P&L). Process
+  rule adopted: **after any cancel/re-post or exit, reconcile state to on-chain positions
+  before the next run.**
+- **Lesson:** a SELL rejected "not enough balance" on a position you believe you hold =
+  state/on-chain divergence — stop and reconcile, do not retry. Any order-id reset must
+  bank in-flight/partial fills first. (Note: the weather token *was* sellable — the exit
+  filled; the "not enough balance" was purely the phantom re-sell, not an approval issue.)
+
+### 2026-12-13 — RECON-GAP-realized false positive after a dead-leg carve-out
+- **What happened:** after the weather legs were marked `dead` and carved out of kill
+  accounting, the realized cross-check compared the TOTAL ledger realized (includes the
+  booked Tel Aviv exit) against the on-chain positions-page sum (excludes Tel Aviv — a sold
+  position drops off the page). The $15.68 gap is structural, not a bug → the warning fired
+  every run.
+- **Root cause:** the check compared two different populations (total ledger vs page-sum of
+  still-listed legs).
+- **Fix (designed, pending apply):** compare STRUCTURAL realized (`realized − dead_realized`)
+  against on-chain non-dead legs only — those agree to the cent (+1.27 vs +1.27).
+- **Lesson:** when legs are carved out (dead/exited/redeemed), any ledger-vs-chain
+  reconciliation must compare the same population on both sides. A sold/redeemed position
+  legitimately drops off the positions page and makes the chain sum understate.
+
+### 2026-12-13 — reasoning error: operational friction used as a disqualifier
+- **What happened:** scanning for a home for ~$30 of idle cash, I passed on a qualifying
+  small position partly because "the absolute return (~$1) isn't worth the order-management
+  effort."
+- **Correction (owner-ruled):** maker-order placement/monitoring/reconciliation is FREE
+  (automated). Friction is never a valid reason to pass or stay idle. → codified as **R12**.
+- **Lesson:** the only reasons to pass are no safe +EV candidate, a risk-limit breach, or
+  capital unavailable. "Too much effort for too little return" is not one of them. (The $30
+  pass was still correct — but solely because no safe/edge candidate existed in the window,
+  not because of friction.) Percentage velocity is scale-invariant; size changes only
+  (a) whether absolute profit justifies friction — moot now — and (b) how much a tail loss
+  hurts, which makes *unfair* candidates more dangerous at larger size, not less.
+
+### 2026-12-13 — scan misclassification: crypto & sports tagged "structural/safe"
+- **What happened:** while scanning for safe near-certain markets, XRP price-band markets
+  (crypto) and soccer markets (Al Hazem SC, "win the match") were classified as
+  "structural/safe" candidates; a naive velocity ranking would have surfaced crypto as a
+  "safe" park.
+- **Root cause:** (a) the crypto-exclusion regex omitted `xrp`/`ripple` (and other tickers);
+  (b) the sports regex missed team-name/league patterns ("…SC", "win the match",
+  "Exact Score").
+- **Fix:** exclusion nets must cover ALL crypto tickers and sports team/league patterns;
+  always sanity-check a "safe" candidate against the known volatile/excluded classes before
+  recommending. (API/screening detail in `polymarket_skill.md` §2.1, §7.)
+- **Lesson:** a classification gap in a scan silently promotes banned classes (crypto,
+  sports, weather) into "safe." Verify an exclusion net actually excludes — the same
+  discipline as "verify a filter actually filters" (`polymarket_skill.md` §2.2).
+
+### 2026-12-13 — Gamma pagination ocean buried the structural candidates
+- **What happened:** scanning `/markets` and `/events` with `order=endDate&ascending=true`,
+  the first 500–1500 offsets were an ocean of crypto 5-min/daily binaries (500+ per
+  day-window); the structural/dated markets I wanted sat past the pagination cap → two
+  consecutive "zero candidates" results before I realised the window/ordering was the cause.
+- **Root cause:** endDate-ascending ordering + crypto/daily volume dominance at early offsets.
+- **Fix:** narrow `end_date_min/max` to the exact target dates (skips the ocean) or paginate
+  deep; never assume early offsets are representative. (Detail in `polymarket_skill.md` §2.1.)
+- **Lesson:** "zero candidates" from a paginated scan is a filter/ordering suspect *before*
+  it is a market fact — check the row distribution (by endDate, by class) before concluding.
