@@ -2,6 +2,11 @@
 
 Folded into the rewards pilot 2026-12-13 (owner-approved, full unpinned cash $278.32).
 
+> **2026-12-13 update:** the pair machinery was generalized to `st["pairs"]` (a list of
+> independent blocks) and a sibling ladder — **Fed upper bound ≤3.75% in 2027** — was
+> added per owner request; see `REWARDS_PILOT_FED.md`. This block's rules below are
+> unchanged; its imbalance threshold moved into the block (`imbalance_sh: 142`).
+
 ## What it is
 Market: "Will Indiana enact a data center moratorium by December 31, 2028?"
 (event `indiana-enacts-data-center-moratorium-by-20260929`, cid `0x22f8fd30...3535d`).
