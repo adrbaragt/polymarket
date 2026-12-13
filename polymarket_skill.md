@@ -268,6 +268,45 @@ election markets, Nov–Dec 2026) — these are *measured* regularities on this 
    actually filters (§2.2). Weather/forecast buckets are a third class that slips through
    a title-only screen — exclude on the underlying, not just the title.
 
+## 8. Deposit Wallet redemption flow + the "redeemable ≠ winner" trap (probed 2026-12-13)
+
+Account facts (verified live): this wallet is signature_type **3 = DEPOSIT WALLET**
+(new-polymarket default; `/deployed?type=WALLET` → true, `/nonce?type=WALLET` works).
+Legacy PROXY/SAFE relayer flows are rejected (`invalid 'proxyWallet' field`).
+
+Gasless redeem, working recipe (claim_redeemable.py, proved on 11 txs same day):
+1. `GET /nonce?address=<signer>&type=WALLET` (relayer-v2; auth headers optional here).
+2. Sign EIP-712 `Batch{wallet,nonce,deadline,calls[]}` — domain {name:"DepositWallet",
+   version:"1", chainId:137, verifyingContract:<wallet>} — with eth-account's
+   `encode_typed_data`; calls = [{target, value:0, data}].
+3. `POST /submit {type:"WALLET", to:0x00000000000Fb5C9ADea0298D729A0CB3823Cc07, nonce,
+   signature, depositWalletParams:{depositWallet, deadline, calls}}` with
+   `RELAYER_API_KEY` + `RELAYER_API_KEY_ADDRESS` headers (key created in web UI
+   Settings→API Keys; CLOB L2 creds do NOT authorize the relayer — separate family).
+4. Poll `/transaction?id=`; STATE_MINED≈seconds. Redemptions pay **pUSD** into the
+   wallet; CLOB balance follows without manual sync when payouts occur.
+
+Routing table: standard CTF market → `CtfCollateralAdapter`
+0xAdA100Db00Ca00073811820692005400218FcE1f; neg-risk → `NegRiskCtfCollateralAdapter`
+0xadA2005600Dec949baf300f4C6120000bDB6eAab; both take
+`redeemPositions(pUSD 0xC011a7E1…, 0x0*32, conditionId, [1,2])`. V2 markets would use
+Router 0x1212…600 with per-outcome `redeem(bytes31,outcomeIndex,amount)` — none hit yet.
+Same envelope does split/merge/approve (docs: /trading/positions/manage) — merge-back
+for paired ladders is now unblocked.
+
+**THE TRAP:** data-api `redeemable=true` means *resolved*, NOT *won*. All 11 positions
+claimed on 2026-12-13 were resolved LOSERS: every adapter payout was exactly $0.00
+(zero-value ERC20 Transfers in receipts, pUSD balance unchanged), while share counts
+summed to a seductive "$561.69". Their `current_value` was already 0.0 and marks 0.000
+in every read — the API said it twice. **Before quoting any "claimable cash" figure,
+sum `current_value`, never `current_size`.** Winners show current_value ≈ size×$1.
+Also: `readPayoutNumerators` eth_calls came back empty via publicnode (archival quirk?) —
+tx receipts' Transfer logs are the ground truth for what a redemption actually paid.
+Relayer `GET /transactions` (authed) returns every submitted tx incl. `data` — useful
+for auditing which conditions were redeemed.
+
+
+
 ---
 
 *File: `polymarket_skill.md` at repo root (github.com/adrbaragt/polymarket).
