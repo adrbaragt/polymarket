@@ -15,6 +15,12 @@ Components (cash / positions mark / near-certain leg / counts) are stored alongs
 for auditability. Silent logger — no Telegram. Reads POLY_* from polymarket/.env;
 secrets never printed. Cash via CLOB balance (needs api key); positions via data-api
 v2 (no auth). NEAR_CERTAIN threshold is the only tuning knob.
+
+2026-12-13 addition: two extra trailing columns logged from here on (older rows blank):
+  * near_face_usdc  = payout face value ($1/share) of the near-certain legs (>NEAR_CERTAIN)
+                      — "what the high-prob book pays if every one holds";
+  * pinned_usdc     = USDC locked in resting unfilled orders (sum remaining x price),
+                      so free cash and committed cash stay distinguishable.
 """
 import csv
 import datetime as dt
@@ -34,7 +40,7 @@ S = requests.Session()
 S.headers.update({"User-Agent": "portfolio-hourly/1.0"})
 HEADER = ["ts_utc", "cash_usdc", "positions_mark_usdc", "total_current_usdc",
           "total_adjusted_usdc", "near_certain_uplift_usdc", "n_positions",
-          "n_near_certain", "n_redeemable"]
+          "n_near_certain", "n_redeemable", "near_face_usdc", "pinned_usdc"]
 
 
 def env(key, default=""):
@@ -48,16 +54,20 @@ def env(key, default=""):
     return default
 
 
-def cash_usdc():
+def clob_client():
     sys.path.insert(0, "/home/hermes/.local/lib/python3.12/site-packages")
     from py_clob_client_v2.client import ClobClient
-    from py_clob_client_v2.clob_types import BalanceAllowanceParams, AssetType
     pk, funder = env("POLY_PK"), env("POLY_FUNDER")
+    return ClobClient("https://clob.polymarket.com", chain_id=137, key=pk,
+                      signature_type=3, funder=funder)
+
+
+def cash_usdc():
+    from py_clob_client_v2.clob_types import BalanceAllowanceParams, AssetType
     last = None
     for attempt in range(3):                       # de-collide the api-key derive race
         try:
-            c = ClobClient("https://clob.polymarket.com", chain_id=137, key=pk,
-                           signature_type=3, funder=funder)
+            c = clob_client()
             c.set_api_creds(c.create_or_derive_api_key())
             return int(c.get_balance_allowance(
                 BalanceAllowanceParams(asset_type=AssetType.COLLATERAL))["balance"]) / 1e6
@@ -65,6 +75,25 @@ def cash_usdc():
             last = e
             time.sleep(12 * (attempt + 1))
     raise last
+
+
+def pinned_usdc():
+    """USDC locked in resting unfilled orders (cash-pinned accounting mirror)."""
+    last = None
+    for attempt in range(3):
+        try:
+            c = clob_client()
+            c.set_api_creds(c.create_or_derive_api_key())
+            tot = 0.0
+            for o in (c.get_open_orders() or []):
+                rem = float(o.get("original_size") or 0) - float(o.get("size_matched") or 0)
+                tot += max(rem, 0.0) * float(o.get("price") or 0)
+            return round(tot, 2)
+        except Exception as e:
+            last = e
+            time.sleep(12 * (attempt + 1))
+    print(f"pinned: capture failed ({type(last).__name__})", file=sys.stderr)
+    return ""
 
 
 def positions(funder):
@@ -79,6 +108,7 @@ def main():
     rows = positions(funder)
     mark = adj = 0.0
     n_pos = n_near = n_redeem = 0
+    near_face = 0.0
     for p in rows:
         size = float(p.get("current_size") or 0)
         if size <= SIZE_MIN:
@@ -90,19 +120,36 @@ def main():
         mark += size * price
         if price > NEAR_CERTAIN:
             adj += size * 1.00
+            near_face += size * 1.00
             n_near += 1
         else:
             adj += size * price
     total_now = raw + mark
     total_adj = raw + adj
-    new = not os.path.exists(OUT)
+    # migrate older files: pad historical rows up to the current header width
+    head_exists = os.path.exists(OUT)
+    if head_exists:
+        with open(OUT) as f:
+            first = f.readline().strip()
+        if first.split(",")[0] != HEADER[0] or len(first.split(",")) < len(HEADER):
+            with open(OUT) as f:
+                body = f.readlines()
+            if body and body[0].startswith("ts_utc"):
+                body = body[1:]          # drop the OLD header; we rewrite a fresh one
+            with open(OUT, "w", newline="") as f:
+                w = csv.writer(f)
+                w.writerow(HEADER)
+                for ln in body:
+                    cells = next(csv.reader([ln]))
+                    w.writerow(cells + [""] * (len(HEADER) - len(cells)))
+    pinned = pinned_usdc()
     with open(OUT, "a", newline="") as f:
         w = csv.writer(f)
-        if new:
+        if not head_exists:
             w.writerow(HEADER)
         w.writerow([now.strftime("%Y-%m-%dT%H:%M:%SZ"), round(raw, 2), round(mark, 2),
                     round(total_now, 2), round(total_adj, 2), round(total_adj - total_now, 2),
-                    n_pos, n_near, n_redeem])
+                    n_pos, n_near, n_redeem, round(near_face, 2), pinned])
     print(f"{now:%Y-%m-%d %H:%M} UTC | CURRENT ${total_now:,.2f} "
           f"(cash ${raw:,.2f} + positions ${mark:,.2f}) | ADJUSTED ${total_adj:,.2f} "
           f"(+${total_adj-total_now:,.2f} from {n_near}/{n_pos} near-certain @100%)")
