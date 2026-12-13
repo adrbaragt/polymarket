@@ -48,3 +48,5 @@ ladder/data/
 # pmovement runtime state
 pmovement/disk_watch_state.json
 stash_state.json
+btc_daily_legs.json
+btc_above50k_leg.json
