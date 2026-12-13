@@ -49,7 +49,10 @@ PILOT_DAYS = 7
 TOTAL_CAP = 250.0           # owner-raised 150 -> 250 on 2026-12-12 for the weather-leg expansion
 MARKET_CAP = 50.0
 CASH_FLOOR = 30.0
-KILL_TRADING_PNL = -20.0
+KILL_TRADING_PNL = 0.0            # owner reset 2026-12-13 (was -20): the structural pilot
+                                  # must be SELF-FUNDING — any trading loss freezes it. The
+                                  # dead weather legs are carved out (pilot_pnl), so this
+                                  # measures only the non-weather reward-scheme test.
 # Owner-ruled exit ladder (2026-12-13, Tel Aviv 18C): maker SELL of full inventory at
 # best_bid + EXIT_CENT, re-posted to track a FALLING bid at most once per hour.
 EXIT_CENT = 0.01
@@ -358,11 +361,59 @@ def exit_size(inv):
     return math.floor(inv * 10 + 1e-9) / 10.0
 
 
+def pilot_pnl(st):
+    """STRUCTURAL trading P&L for the kill rule — dead (weather) legs are carved out.
+
+    Owner-ruled 2026-12-13: the weather legs (Tel Aviv, Tokyo) are a dead test — they
+    carry too much risk (forecast-revision prints land between re-centerings) and their
+    losses must not define the structural pilot's fate. Two carve-outs:
+      * MTM: legs flagged `dead` are skipped (held/exited inventory is not live risk).
+      * realized: the total ledger `realized` MINUS `dead_realized` (the dead legs' own
+        realized, maintained by book_sell) leaves the structural realized.
+    Returns (mtm, struct_realized, trading_pnl). trading_pnl is what the kill rule tests.
+    """
+    mtm = 0.0
+    for m in st.get("markets", []):
+        if m.get("dead") or m.get("inv", 0.0) <= 0:
+            continue
+        avg = m["cost"] / m["inv"]
+        mark = m.get("last_mid") or avg
+        mtm += m["inv"] * (mark - avg)
+    dead_realized = float(st.get("dead_realized", 0.0))
+    struct_realized = float(st.get("realized", 0.0)) - dead_realized
+    return mtm, struct_realized, struct_realized + mtm
+
+
+def book_sell(st, m, sold, px):
+    """Book a SELL fill of `sold` shares at `px` against leg `m`.
+
+    Dead legs route the P&L to BOTH the total ledger `realized` AND `dead_realized`, so
+    the structural kill P&L (realized − dead_realized) is unaffected by dead-leg exits —
+    a Tel Aviv exit loss lands entirely in the dead bucket. Structural legs hit only the
+    ledger. Returns the realized P&L of this fill. Shared by the in-open-orders ask walk
+    and the gone-order late-fill branch so both book identically.
+    """
+    avg = m["cost"] / m["inv"] if m.get("inv") else 0.0
+    pnl = sold * (px - avg)
+    st["realized"] = float(st.get("realized", 0.0)) + pnl
+    if m.get("dead"):
+        st["dead_realized"] = float(st.get("dead_realized", 0.0)) + pnl
+    st["ask_sold"] = float(st.get("ask_sold", 0.0)) + sold * px
+    m["inv"] = max(0.0, m.get("inv", 0.0) - sold)
+    m["cost"] = max(0.0, m.get("cost", 0.0) - sold * avg)
+    return pnl
+
+
 def main():
     st = json.load(open(STATE)) if os.path.exists(STATE) else {}
     now = dt.datetime.now(dt.UTC)
-    if st.get("frozen"):
+    # frozen = no NEW structural risk — BUT owner-directed dead-leg exits (Tel Aviv maker
+    # exit) must keep re-arming even while frozen (owner-ruled 2026-12-13). If a dead
+    # exit leg still has inventory to sell, fall through to a restricted run; otherwise stop.
+    if st.get("frozen") and not any(m.get("dead") and m.get("exit_ladder")
+                                    and m.get("inv", 0) >= 5 for m in st.get("markets", [])):
         return
+    frozen = bool(st.get("frozen"))
     if not st:
         st = {"start": now.isoformat(), "start_ts": int(now.timestamp()), "markets": [],
               "realized": 0.0, "ask_sold": 0.0, "reports": [], "frozen": False, "phase": "arming"}
@@ -433,11 +484,9 @@ def main():
             matched = float(o.get("size_matched") or 0)
             new = matched - m.get("ask_matched", 0.0)
             if new > 0.5:
-                avg = m["cost"] / m["inv"] if m["inv"] else 0.0
-                st["realized"] += new * (float(o["price"]) - avg)   # bug fix 2026-12-11: was m[...]
-                m["inv"] -= new                                     # (KeyError crashed every run
-                m["cost"] = max(0.0, m["cost"] - new * avg)         #  since the first ask fill)
-                st["ask_sold"] += new * float(o["price"])
+                # bug fix 2026-12-11: was m[...] (KeyError crashed every run since the
+                # first ask fill). book_sell also routes dead-leg P&L to dead_realized.
+                book_sell(st, m, new, float(o["price"]))
                 m["ask_matched"] = matched
                 json.dump(st, open(STATE, "w"))
         # stale/gone orders -> bank anything that filled AFTER the last walk, then forget ids.
@@ -466,10 +515,7 @@ def main():
                 sold = fin - m.get("ask_matched", 0.0)
                 avg = m["cost"] / m["inv"] if m["inv"] else 0.0
                 px = float(m.get("ask_px") or m.get("last_mid") or avg)
-                st["realized"] += sold * (px - avg)
-                st["ask_sold"] += sold * px
-                m["inv"] = max(0.0, m["inv"] - sold)
-                m["cost"] = max(0.0, m["cost"] - sold * avg)
+                book_sell(st, m, sold, px)
                 print(f"banked late ask fill {m['q'][:36]} -{sold:.1f} sh @ {px}")
             m["ask_id"], m["ask_px"], m["ask_matched"] = None, None, 0
         if paused:
@@ -519,6 +565,8 @@ def main():
                         print(f"exit-ladder {m['q'][:36]}: SELL {size} sh @ {want_exit}")
             json.dump(st, open(STATE, "w"))
             continue
+        if frozen and not (m.get("dead") and m.get("exit_ladder")):
+            continue    # frozen: structural legs do not re-quote; only dead-leg exits run
         # re-center
         mid, bb, ba = book_mid(m["token"])
         if mid is None:
@@ -556,28 +604,29 @@ def main():
                     m["ask_id"], m["ask_px"], m["ask_matched"] = oid, want_ask, 0.0
         json.dump(st, open(STATE, "w"))
 
-    # --- MTM & kill rules
-    mtm = 0.0
-    for m in st["markets"]:
-        if m["inv"] > 0:
-            avg = m["cost"] / m["inv"]
-            mark = m.get("last_mid") or avg
-            mtm += m["inv"] * (mark - avg)
-    trading_pnl = st["realized"] + mtm
+    # --- MTM & kill rules (dead weather legs carved out — see pilot_pnl / book_sell)
+    mtm, struct_realized, trading_pnl = pilot_pnl(st)
     rw = rewards_earned(funder, st["start_ts"])
 
     if trading_pnl < KILL_TRADING_PNL and not st.get("frozen"):
-        ids = [m[k] for m in st["markets"] for k in ("bid_id", "ask_id") if m.get(k)]
+        # surgical freeze: cancel STRUCTURAL-leg orders, but PRESERVE owner-directed
+        # dead-leg exits (the Tel Aviv maker exit is risk REDUCTION — a freeze must not
+        # cancel the order that exists to unwind the dead weather leg).
+        ids = [m[k] for m in st["markets"] for k in ("bid_id", "ask_id")
+               if m.get(k) and not m.get("dead")]
         if ids:
             try:
                 c.cancel_orders(ids)
             except Exception:
                 pass
         st["frozen"] = True
-        st["freeze_reason"] = f"kill-rule: trading PnL ${trading_pnl:.2f} < {KILL_TRADING_PNL}"
+        st["freeze_reason"] = (f"kill-rule: structural trading PnL ${trading_pnl:.2f} "
+                               f"< {KILL_TRADING_PNL} (dead weather legs carved out)")
         json.dump(st, open(STATE, "w"))
         telegram("🛑 REWARDS PILOT FROZEN (kill rule)\n" + st["freeze_reason"] +
-                 f"\nRewards so far ${rw:.2f}. Quotes cancelled; inventory held to resolution.")
+                 f"\nStructural realized {struct_realized:+.2f} + MTM {mtm:+.2f}. "
+                 f"Rewards so far ${rw:.2f}. Structural quotes cancelled; dead-leg exits "
+                 f"continue; inventory held to resolution.")
         return
     if day >= 3 and not st["markets"]:
         st["frozen"] = True
@@ -592,7 +641,8 @@ def main():
         st["frozen"] = True
         st["freeze_reason"] = "day-3 kill rule: quoted but $0 rewards credited (eligibility mismatch)"
         json.dump(st, open(STATE, "w"))
-        ids = [m[k] for m in st["markets"] for k in ("bid_id", "ask_id") if m.get(k)]
+        ids = [m[k] for m in st["markets"] for k in ("bid_id", "ask_id")
+               if m.get(k) and not m.get("dead")]   # surgical: preserve dead-leg exits
         if ids:
             try:
                 c.cancel_orders(ids)
@@ -611,10 +661,12 @@ def main():
             q_state = (f"bid {m['bid_px']}" if m["bid_id"] else "no bid") + " / " + \
                       (f"ask {m['ask_px']}" if m["ask_id"] else ("no ask (no inv)" if m["inv"] < 5 else "no ask"))
             lines.append(f"  {m['q'][:44]:44s} ${m['rate']:.0f}/d  {q_state}  inv {m['inv']:.0f} @ {m['cost']:.0f}$")
+        dead_note = (f" | weather legs dead (carved out, realized {float(st.get('dead_realized', 0)):+.2f})"
+                     if st.get("dead_realized") else "")
         lines.append(f"  rewards earned ${rw:.2f} (wallet-wide — the activity API gives no "
                      f"per-market attribution, so this includes other sleeves' share) | "
-                     f"trading PnL ${trading_pnl:.2f} "
-                     f"(realized {st['realized']:+.2f}, MTM {mtm:+.2f}) | inv cost ${inv_cost:.0f}")
+                     f"structural trading PnL ${trading_pnl:.2f} "
+                     f"(realized {struct_realized:+.2f}, MTM {mtm:+.2f}) | inv cost ${inv_cost:.0f}{dead_note}")
         verdict = ""
         if day >= PILOT_DAYS:
             net = rw + trading_pnl
@@ -625,7 +677,8 @@ def main():
                           "adverse selection >= rewards: RETIRE the family, exclusion stands."))
             st["frozen"] = True
             st["freeze_reason"] = "day-7 verdict"
-            ids = [m[k] for m in st["markets"] for k in ("bid_id", "ask_id") if m.get(k)]
+            ids = [m[k] for m in st["markets"] for k in ("bid_id", "ask_id")
+                   if m.get(k) and not m.get("dead")]   # surgical: preserve dead-leg exits
             if ids:
                 try:
                     c.cancel_orders(ids)          # quotes-off wind-down (pilot quotes only)

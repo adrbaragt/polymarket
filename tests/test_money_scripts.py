@@ -280,6 +280,51 @@ check("favorite (mid 0.87) selected", "fav-no-change" in _slugs, _slugs)
 check("mid-band (mid 0.45) EXCLUDED (favorite-only rule)", "los-midband" not in _slugs, _slugs)
 check("picks carry the YES token", all(p["token"] == "111" for p in _picks), _picks)
 
+print("--- pilot dead-leg carve-out: pilot_pnl (kill math) + book_sell (fill routing)")
+# structural state mirroring the live pilot: Chile + Suez structural, Tel Aviv + Tokyo dead
+st_dead = {
+    "realized": -0.3722, "dead_realized": -1.6381, "ask_sold": 0.0,
+    "markets": [
+        {"q": "chile", "inv": 7.5133, "cost": 6.5366, "last_mid": 0.915},
+        {"q": "suez", "inv": 32.6, "cost": 26.4292, "last_mid": 0.935},
+        {"q": "telaviv", "dead": True, "inv": 103.0, "cost": 45.3179, "last_mid": 0.265},
+        {"q": "tokyo", "dead": True, "inv": 48.3, "cost": 26.565, "last_mid": 0.405},
+    ],
+}
+mtm, sr, tp = rp.pilot_pnl(st_dead)
+# structural MTM only (dead legs excluded): Chile 7.5133*(.915-.8704) + Suez 32.6*(.935-.8107)
+exp_mtm = 7.5133 * (0.915 - 6.5366 / 7.5133) + 32.6 * (0.935 - 26.4292 / 32.6)
+check(f"pilot_pnl MTM excludes dead legs ({mtm:.4f})", abs(mtm - exp_mtm) < 1e-6, mtm)
+check(f"pilot_pnl struct_realized = realized - dead_realized ({sr:.4f})", abs(sr - (-0.3722 + 1.6381)) < 1e-9, sr)
+check(f"pilot_pnl trading_pnl structural ({tp:.4f})", abs(tp - (sr + exp_mtm)) < 1e-6, tp)
+check("pilot_pnl positive -> above $0 barrier", tp >= rp.KILL_TRADING_PNL, tp)
+# a dead leg's mark must NOT be able to drag the kill number: huge dead MTM loss is ignored
+st_dead["markets"][2]["last_mid"] = 0.01
+mtm2, _, tp2 = rp.pilot_pnl(st_dead)
+check("dead leg mark collapse does not move trading P&L", abs(tp2 - tp) < 1e-9, (tp, tp2))
+
+# book_sell: structural leg -> ledger realized only, inv/cost reduced
+s1 = {"realized": 0.0, "ask_sold": 0.0}
+m1 = {"q": "chile", "inv": 7.5, "cost": 6.5366}
+p1 = rp.book_sell(s1, m1, 7.5, 0.90)
+check(f"book_sell structural pnl ({p1:.4f})", abs(p1 - 7.5 * (0.90 - 6.5366 / 7.5)) < 1e-9, p1)
+check("book_sell structural -> ledger realized", abs(s1["realized"] - p1) < 1e-9, s1["realized"])
+check("book_sell structural -> NO dead_realized key", "dead_realized" not in s1)
+check("book_sell structural inv/cost reduced", abs(m1["inv"]) < 1e-9 and abs(m1["cost"]) < 1e-9, (m1["inv"], m1["cost"]))
+
+# book_sell: dead leg -> BOTH ledger and dead_realized (so structural P&L is untouched)
+s2 = {"realized": -0.3722, "ask_sold": 0.0, "dead_realized": -1.6381}
+struct_before = s2["realized"] - s2["dead_realized"]
+m2 = {"q": "telaviv", "dead": True, "inv": 103.0, "cost": 45.3179}
+p2 = rp.book_sell(s2, m2, 102.9, 0.27)
+check(f"book_sell dead pnl negative ({p2:.3f})", p2 < 0, p2)
+check("book_sell dead -> ledger AND dead_realized both moved",
+      abs(s2["realized"] - (-0.3722 + p2)) < 1e-9 and abs(s2["dead_realized"] - (-1.6381 + p2)) < 1e-9,
+      (s2["realized"], s2["dead_realized"]))
+struct_after = s2["realized"] - s2["dead_realized"]
+check(f"INVARIANT: dead exit does not move structural P&L ({struct_before:.4f}->{struct_after:.4f})",
+      abs(struct_after - struct_before) < 1e-9, (struct_before, struct_after))
+
 print("--- BO band sanity")
 check("MIN_COST < MAX_COST", bo.MIN_COST < bo.MAX_COST)
 check("expiry after study window", bo.EXPIRY.tzinfo is not None)
