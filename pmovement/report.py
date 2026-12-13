@@ -104,8 +104,13 @@ def build(slot):
     # ---- headline
     tot_usd = sum(r.get("usd_pnl", 0) for r in fwd_closed_all)
     rec = retro.get("E4", {}).get("usd", 0)
+    # Amendment 2 §2 guard: >25% stale placeholders among closed -> grading paused
+    _staled = sum(1 for r in fwd_closed_all
+                  if str(r.get("outcome", "")).startswith("STALE-DIED"))
+    _gnote = (f" ⚠ GRADING PAUSED (§2): {_staled}/{len(fwd_closed_all)} stale placeholders"
+              if fwd_closed_all and _staled / len(fwd_closed_all) > 0.25 else "")
     head = (f"forward paper: {len(fwd_closed_all)} closed, {len(fwd_open)} open, "
-            f"cum {tot_usd:+.2f} USD")
+            f"cum {tot_usd:+.2f} USD{_gnote}")
 
     # ---- engine table
     def trow(cells, hdr=False):

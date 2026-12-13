@@ -81,7 +81,7 @@ Therefore, effective immediately and **only for engines explicitly marked
 3. **M10 unchanged:** both engines are paper-only until n ≥ 30 filled legs clear the
    break-even + 10 pts bar; the retro evidence is prior, never unlock.
 
-### Amendment 2 (2026-12-13) — PROPOSED, pending owner approval: falsification lines for the paper ledger
+### Amendment 2 (2026-12-13) — APPROVED by owner 2026-12-13 (~19:00 UTC): falsification lines for the paper ledger
 Rationale: M10 defines when an engine *starts* (n≥30, hit ≥ P*+10pts) but nothing about when
 to *stop* or declare an engine dead. Without pre-registered falsification lines the paper
 experiment can only end in "unlock" or "run forever" — that is hope, not science. These lines
@@ -101,6 +101,7 @@ are recorded BEFORE further forward data accumulates and bind in both directions
    scanning is SHELVED as "no signal in this regime" — not failed, not unlocked. Revisit on
    a regime change (e.g. a crypto vol event producing favourite-band + short-DTE setups).
    A shelved engine's silence is never counted as evidence in either direction.
+exceeds 25% again (report.py guard, Amendment 2 §2).
 4. **E8's verdict is already pre-registered:** its own forward ledger decides — n≥30 legs or
    catastrophe-depth kill, whichever comes first; first bracket resolves Dec 31. The current
    −$12.3 mark sits inside the documented 16.5%-dip scenario: neither kill signal nor proof.
@@ -112,6 +113,13 @@ are recorded BEFORE further forward data accumulates and bind in both directions
    ~1 week and n≥30 in ~2 weeks at current fill rate; E8 first verdict Dec 31; E9 capped
    at 30 days by the starvation rule.
 
+
+**Execution log:** APPROVED by owner 2026-12-13 (~19:00 UTC). Same day the §2 repair ran: the
+4 pre-existing STALE-DIED forward rows were re-priced at their last confirmed marks via
+append-only correction rows (outcome `STALE-REPRICED`; Harris +$4.03, Vance −$0.14, B300
++$3.63, Iran-blockade −$0.71) — pure stale placeholders now 0 of 9 closed, grading live.
+Post-repair forward state: 9 closed (incl. one legitimate $0 UNFILLED_DIED), net +$12.85,
+win 4/9, PF 3.22. The digest headline now alarms automatically if the stale share ever
 ---
 
 ## 3. What the measurements say (and what this sleeve may claim)
