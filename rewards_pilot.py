@@ -123,8 +123,9 @@ def book_mid(tok):
     return round((bids[0] + asks[0]) / 2, 3), bids[0], asks[0]
 
 
-def select_markets():
-    """quiet dated rewarding markets; returns up to 3 dicts.
+def select_markets(limit=3):
+    """quiet dated rewarding markets; returns up to `limit` dicts (default 3 = the
+    pilot's standing pick size; owner-directed scans pass a larger limit).
 
     Scan is sliced into per-date windows (36h-14d out) instead of one deep
     offset-paginated query: ordered by endDate ascending, the first ~350 events
@@ -199,7 +200,7 @@ def select_markets():
         if len(out) >= 10:
             break
     out.sort(key=lambda r: -r["rate"])
-    return out[:3]
+    return out[:limit]
 
 
 def ca_is_sports(e):
