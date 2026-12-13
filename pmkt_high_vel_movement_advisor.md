@@ -81,6 +81,37 @@ Therefore, effective immediately and **only for engines explicitly marked
 3. **M10 unchanged:** both engines are paper-only until n ≥ 30 filled legs clear the
    break-even + 10 pts bar; the retro evidence is prior, never unlock.
 
+### Amendment 2 (2026-12-13) — PROPOSED, pending owner approval: falsification lines for the paper ledger
+Rationale: M10 defines when an engine *starts* (n≥30, hit ≥ P*+10pts) but nothing about when
+to *stop* or declare an engine dead. Without pre-registered falsification lines the paper
+experiment can only end in "unlock" or "run forever" — that is hope, not science. These lines
+are recorded BEFORE further forward data accumulates and bind in both directions.
+
+1. **Failure line (per engine):** an engine whose forward ledger reaches n ≥ 15 closed legs
+   with net P&L < −$30 or profit factor < 0.5 is declared FAILED: no new brackets, recorded
+   in the retro graveyard with its forward stats, retired. No re-tuning on the same geometry;
+   a rebuild requires a new pre-registered spec (the E8-from-trajectory-data pattern).
+2. **STALE-DIED accounting:** legs force-closed STALE-DIED count toward n, but their $0
+   usd_pnl is a placeholder, not a result. If STALE-DIED exceed 25% of an engine's closed
+   legs, grading pauses and bookkeeping is fixed first (the simulator must close stale
+   brackets at the last confirmed mark, never $0). An engine cannot unlock on a ledger
+   where a quarter of legs have unknown outcomes. (Forward status at proposal time: 4 of
+   8 "closed" forward legs are STALE-DIED placeholders — realized evidence is n=4, +$6.04.)
+3. **Starvation rule (E9-type):** an engine that opens 0 brackets across 30 days of active
+   scanning is SHELVED as "no signal in this regime" — not failed, not unlocked. Revisit on
+   a regime change (e.g. a crypto vol event producing favourite-band + short-DTE setups).
+   A shelved engine's silence is never counted as evidence in either direction.
+4. **E8's verdict is already pre-registered:** its own forward ledger decides — n≥30 legs or
+   catastrophe-depth kill, whichever comes first; first bracket resolves Dec 31. The current
+   −$12.3 mark sits inside the documented 16.5%-dip scenario: neither kill signal nor proof.
+5. **What is already learned vs. undecided:** the family-level question IS answered — v0/v1
+   geometries lose at scale (299 retro legs, PF 0.31, −$387; E2/E3/E4 killed on it, acted
+   upon). The rebuild question (E5-forward, E8, E9) is UNDECIDED at realized n=4 (+$6.04):
+   4 legs is noise in either direction. The experiment runs to its pre-registered end:
+   failure lines above, or M10, whichever binds first. Cadence estimate: E5 reaches n≥15 in
+   ~1 week and n≥30 in ~2 weeks at current fill rate; E8 first verdict Dec 31; E9 capped
+   at 30 days by the starvation rule.
+
 ---
 
 ## 3. What the measurements say (and what this sleeve may claim)

@@ -123,8 +123,41 @@ def main():
         bid = hist[-1][2] if hist else None
         if px is None:
             if now > r["kill_ts"]:
-                r.update({"status": "CLOSED", "outcome": "STALE-DIED", "pct": 0,
-                          "pct_day": 0, "usd_pnl": 0, "close_ts": now})
+                # Amendment 2 §2: never close a stale bracket at $0 silently.
+                # Try live book, then gamma last-trade/bid; only if everything
+                # is dark, fall back to the last confirmed mark (or entry) and
+                # flag the row UNPRICED so grading can exclude it.
+                mark, outcome = None, "STALE-DIED"
+                try:
+                    bk = L.book(r.get("token"))
+                    if bk:
+                        b, a = bk.get("bid"), bk.get("ask")
+                        if b and a:
+                            mark = (b + a) / 2
+                        elif b:
+                            mark = b
+                        elif a:
+                            mark = a
+                except Exception:  # noqa: BLE001
+                    pass
+                if mark is None:
+                    try:
+                        mm = L.http_json(f"{L.GAMMA}/markets", {"slug": r.get("slug")})
+                        m0 = (mm[0] if isinstance(mm, list) and mm else mm) or {}
+                        for k in ("lastTradePrice", "bestBid", "bestAsk"):
+                            v = m0.get(k)
+                            if v:
+                                mark = float(v)
+                                break
+                    except Exception:  # noqa: BLE001
+                        pass
+                if mark is None:
+                    mark = r.get("mark_px") or r.get("entry")
+                    outcome = "STALE-DIED-UNPRICED"
+                r.update({"status": "CLOSED", "outcome": outcome, "close_ts": now,
+                          "close_px": mark,
+                          "pct": round((mark / r["entry"] - 1) * 100, 2),
+                          "usd_pnl": round(r.get("usd_size", 50) * (mark / r["entry"] - 1), 2)})
                 L.ledger_append(r)
                 closed += 1
             continue
