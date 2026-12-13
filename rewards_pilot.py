@@ -404,137 +404,56 @@ def book_sell(st, m, sold, px):
     return pnl
 
 
-# --- Paired-bid reward ladders (owner-folded into the pilot 2026-12-13) ----------------
-# Generalized 2026-12-13: st["pairs"] is a LIST of independent risk blocks, each with
-# its own cid/orders/tokens, imbalance threshold, kill line and report line. The legacy
-# single st["pair"] (Indiana) migrates into the list on first run.
-PAIR_SEEDS = [  # (deploy-file, label, imbalance-shares threshold)
-    ("indiana_dec28_hedge.json", "Indiana Dec-2028", 142.0),
-    ("fed_375_pair_deploy.json", "Fed 3.75% 2027", 50.0),
-]
-PAIR_KILL_MTM = -20.0        # per-block kill: cancel remaining bids, hold inventory
+# --- Paired-bid ladders: owned by pair_watch.py (5-min auth-free watcher) -------------
+# Single-owner design (2026-12-13): fills, MTM, imbalance alarms and kill-cancels for
+# the pair ladders live in pair_watch.py against pair_watch_state.json. This pilot
+# only READS that state for its daily report lines. The legacy in-pilot pair tracking
+# (st["pairs"] / pair_follow / pair_seed_from_deploy) was removed the same day.
 
 
-def pair_seed_from_deploy(st):
-    """Migrate legacy block; seed any ladder whose deploy file has no block yet."""
-    if "pairs" not in st:
-        st["pairs"] = []
-        if st.get("pair"):
-            legacy = st.pop("pair")
-            legacy.setdefault("label", "Indiana Dec-2028")
-            legacy.setdefault("imbalance_sh", 142.0)
-            st["pairs"].append(legacy)
-    have = {b.get("cid") for b in st["pairs"]}
-    for fname, label, imb in PAIR_SEEDS:
-        path = os.path.join(HERE, fname)
-        if not os.path.exists(path):
-            continue
-        src = json.load(open(path))
-        if src.get("cid") in have:
-            continue
-        r = S.get(f"{GAMMA}/markets", params={"condition_ids": src["cid"]}, timeout=25).json()[0]
-        outs = json.loads(r["outcomes"]); toks = json.loads(r["clobTokenIds"])
-        st["pairs"].append({"enabled": True, "label": label, "cid": src["cid"],
-                            "q": src.get("leg") or src.get("question") or label,
-                            "posted": src.get("posted"), "orders": src["orders"],
-                            "tokens": {o: str(t) for o, t in zip(outs, toks)},
-                            "funder": env(os.path.join(HERE, ".env"), "POLY_FUNDER"),
-                            "kill_usd": PAIR_KILL_MTM, "imbalance_sh": imb,
-                            "killed": False})
-        print(f"pair[{label}]: seeded ({len(src['orders'])} orders, "
-              f"${src.get('pinned_usd', 0):.2f} pinned)")
-
-
-def pair_follow(st, c):
-    """Track every paired-bid ladder as its OWN risk block. Deliberately does NOT feed
-    structural trading_pnl (the pilot's $0 kill barrier stays clean); each block has its
-    own kill line, imbalance alarm and daily-report line. Ground truth = positions v2
-    sizes per token; fills booked at our clip price (all clips per side share one price).
-    Returns {label: summary} or None."""
-    blocks = [b for b in st.get("pairs", [])
-              if b.get("enabled") and not b.get("killed")]
-    if not blocks:
-        return None
+def pair_ladder_lines():
+    """Daily-report lines for the ladders, read from pair_watch_state.json."""
+    out = []
     try:
-        j = S.get(f"{DATA}/v2/positions",
-                  params={"user": env(os.path.join(HERE, ".env"), "POLY_FUNDER"),
-                          "limit": 500}, timeout=30).json()
-        allpos = j.get("data") or []
-    except Exception as e:  # noqa: BLE001
-        print("pair: positions read failed:", str(e)[:100])
-        return None
-    summaries = {}
-    for pr in blocks:
-        label = pr.get("label", "pair")
-        pos = {p.get("outcome"): p for p in allpos
-               if p.get("condition_id") == pr["cid"]}
-        for side in ("Yes", "No"):
-            true_inv = float((pos.get(side) or {}).get("current_size") or 0)
-            last = float(pr.get(f"last_{side}", 0.0))
-            if true_inv > last + 0.5:
-                delta = true_inv - last
-                px = next((o["px"] for o in pr["orders"] if o["side"] == side), 0.0)
-                pr[f"cost_{side}"] = float(pr.get(f"cost_{side}", 0.0)) + delta * px
-                pr[f"inv_{side}"] = float(pr.get(f"inv_{side}", 0.0)) + delta
-                print(f"pair[{label}] fill {side}: +{delta:.0f} sh @ ~{px} (${delta * px:.2f})")
-            elif abs(true_inv - last) > 0.5:
-                print(f"pair[{label}] RECON {side}: state {last:.1f} vs chain "
-                      f"{true_inv:.1f} — trusting chain")
-            pr[f"last_{side}"] = true_inv
-        iy, ino = float(pr.get("inv_Yes", 0.0)), float(pr.get("inv_No", 0.0))
-        mtm = 0.0
-        for side in ("Yes", "No"):
-            inv, cost = float(pr.get(f"inv_{side}", 0.0)), float(pr.get(f"cost_{side}", 0.0))
-            if inv <= 0 or cost <= 0:
-                continue
-            try:
-                mid, _, _ = book_mid(pr["tokens"][side])
-            except Exception:  # noqa: BLE001
-                mid = None
-            if mid is not None:
-                mtm += inv * (mid - cost / inv)
-        pr["mtm"], pr["completed_pairs"] = round(mtm, 2), min(iy, ino)
-        if abs(iy - ino) >= float(pr.get("imbalance_sh", 142.0)) and not pr.get("imb_alarmed"):
-            pr["imb_alarmed"] = True
-            telegram(f"⚖️ {label} pair imbalance: {iy:.0f} Yes vs {ino:.0f} No "
-                     f"(net {iy - ino:+.0f} sh one-sided) — clips filling unevenly; "
-                     f"hedge completion is manual for now")
-        if mtm < float(pr.get("kill_usd", PAIR_KILL_MTM)):
-            ids = [o["id"] for o in pr["orders"] if not o.get("done")]
-            try:
-                c.cancel_orders(ids)
-            except Exception:  # noqa: BLE001
-                pass
-            pr["killed"] = True
-            pr["kill_reason"] = f"pair MTM {mtm:+.2f} < {pr.get('kill_usd', PAIR_KILL_MTM)}"
-            telegram(f"🛑 {label} pair FROZEN: {pr['kill_reason']} — remaining bids "
-                     f"cancelled; {min(iy, ino):.0f} completed pairs + naked inventory "
-                     f"held to resolution")
-        summaries[label] = {"yes": iy, "no": ino, "pairs": pr["completed_pairs"],
-                            "mtm": pr["mtm"], "killed": pr.get("killed", False)}
-    return summaries
+        pws = json.load(open(os.path.join(HERE, "pair_watch_state.json")))
+    except Exception:  # noqa: BLE001
+        return ["  (pair watch state not readable yet)"]
+    for pr in pws.get("blocks", []):
+        if not pr.get("enabled"):
+            continue
+        out.append(f"  {str(pr.get('label', 'pair'))[:26]:26} ladder: "
+                   f"{float(pr.get('inv_Yes', 0)):.0f}sh Yes / "
+                   f"{float(pr.get('inv_No', 0)):.0f}sh No "
+                   f"({pr.get('completed_pairs', 0):.0f} pairs locked @ $1) "
+                   f"MTM ${float(pr.get('mtm', 0)):+.2f}"
+                   + ("  [FROZEN — " + str(pr.get("kill_reason", "")) + "]"
+                      if pr.get("killed") else ""))
+    return out or ["  (no pair ladders tracked)"]
 
 
 def main():
     st = json.load(open(STATE)) if os.path.exists(STATE) else {}
     now = dt.datetime.now(dt.UTC)
-    # --- Paired-bid reward ladders (owner-folded 2026-12-13): follow INDEPENDENTLY of
-    # the structural pilot's frozen state; their errors can never break the pilot cycle.
-    if st.get("pairs") is not None or any(os.path.exists(os.path.join(HERE, f))
-                                          for f, _, _ in PAIR_SEEDS):
-        try:
-            pair_seed_from_deploy(st)
-            if any(b.get("enabled") and not b.get("killed") for b in st.get("pairs", [])):
-                cp, _ = client()
-                st["pair_summary"] = pair_follow(st, cp)
-                json.dump(st, open(STATE, "w"))
-        except Exception as e:  # noqa: BLE001
-            print("pair cycle error:", type(e).__name__, str(e)[:140])
-    # frozen = no NEW structural risk — BUT owner-directed dead-leg exits (Tel Aviv maker
+    # pair ladders are tracked by pair_watch.py (5-min, auth-free) — not here\n    # frozen = no NEW structural risk — BUT owner-directed dead-leg exits (Tel Aviv maker
     # exit) must keep re-arming even while frozen (owner-ruled 2026-12-13). If a dead
     # exit leg still has inventory to sell, fall through to a restricted run; otherwise stop.
     if st.get("frozen") and not any(m.get("dead") and m.get("exit_ladder")
                                     and m.get("inv", 0) >= 5 for m in st.get("markets", [])):
+        # frozen-silence fix (2026-12-13): the daily report still goes out while
+        # frozen (marked FROZEN) instead of the sleeve going silent.
+        try:
+            today = now.strftime("%Y-%m-%d")
+            day0 = (now - dt.datetime.fromisoformat(st["start"])).days + 1
+            if now.hour >= REPORT_HOUR and today not in st.get("reports", []):
+                lines = [f"🏦 Rewards pilot — day {day0}/{PILOT_DAYS} ({today}) — "
+                         f"FROZEN ({st.get('freeze_reason', 'no reason recorded')})"]
+                lines.extend(pair_ladder_lines())
+                telegram("\n".join(lines))
+                st.setdefault("reports", []).append(today)
+                json.dump(st, open(STATE, "w"))
+                print("frozen-silence fix: daily report sent (marked FROZEN)")
+        except Exception as e:  # noqa: BLE001
+            print("frozen report error:", type(e).__name__, str(e)[:120])
         return
     frozen = bool(st.get("frozen"))
     if not st:
@@ -790,16 +709,7 @@ def main():
                      f"per-market attribution, so this includes other sleeves' share) | "
                      f"structural trading PnL ${trading_pnl:.2f} "
                      f"(realized {struct_realized:+.2f}, MTM {mtm:+.2f}) | inv cost ${inv_cost:.0f}{dead_note}")
-        for pr in st.get("pairs", []):
-            if not pr.get("enabled"):
-                continue
-            lines.append(f"  {str(pr.get('label', 'pair'))[:26]:26} ladder: "
-                         f"{float(pr.get('inv_Yes', 0)):.0f}sh Yes / "
-                         f"{float(pr.get('inv_No', 0)):.0f}sh No "
-                         f"({pr.get('completed_pairs', 0):.0f} pairs locked @ $1) "
-                         f"MTM ${float(pr.get('mtm', 0)):+.2f}"
-                         + ("  [FROZEN — " + str(pr.get("kill_reason", "")) + "]"
-                            if pr.get("killed") else ""))
+        lines.extend(pair_ladder_lines())
         verdict = ""
         if day >= PILOT_DAYS:
             net = rw + trading_pnl

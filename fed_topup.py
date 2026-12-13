@@ -23,7 +23,6 @@ import stash_carry as S
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEPLOY = os.path.join(HERE, "fed_375_pair_deploy.json")
 STATE = os.path.join(HERE, "fed_topup_state.json")
-PILOT_STATE = os.path.join(HERE, "rewards_pilot_state.json")
 TOPUP_USD = 180.0     # recommended amount (owner-delegated sizing)
 BUFFER = 80.0         # never go below this uncommitted headroom after firing
 MIN_CLIP = 20         # rewards min_size
@@ -132,16 +131,23 @@ def main():
                     "clips": len(placed), "clip_sh": clip, "px": {"Yes": py, "No": pn},
                     "cost_usd": round(sum(p["sh"] * p["px"] for p in placed), 2)}
     json.dump(dep, open(DEPLOY, "w"), indent=1)
+    # pair_watch.py owns the ladder state now (and merges order ids from the deploy
+    # file each cycle as a backstop); keep its state in sync for immediacy.
     try:
-        pst = json.load(open(PILOT_STATE))
-        for b in pst.get("pairs", []):
+        wpath = os.path.join(HERE, "pair_watch_state.json")
+        wst = json.load(open(wpath))
+        for b in wst.get("blocks", []):
             if b.get("cid") == cid:
-                b["orders"].extend(placed)
+                have = {o.get("id") for o in b.get("orders", [])}
+                for o in placed:
+                    if o.get("id") and o["id"] not in have:
+                        b.setdefault("orders", []).append(o)
                 b["imbalance_sh"] = 100.0   # scale with the bigger ladder (~2 clips+)
-        json.dump(pst, open(PILOT_STATE, "w"), indent=1)
-        print("pilot block updated with new order ids")
+        json.dump(wst, open(wpath, "w"), indent=1)
+        print("pair_watch state updated with new order ids")
     except Exception as e:  # noqa: BLE001
-        print("pilot state update failed (orders still in deploy file):", str(e)[:120])
+        print("pair_watch state update skipped (deploy file + watcher merge backstop):",
+              str(e)[:120])
     json.dump({"fired_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                "placed": len(placed), "failed": len(failed), "cost_usd": dep["topup"]["cost_usd"]},
               open(STATE, "w"), indent=1)

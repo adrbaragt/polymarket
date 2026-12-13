@@ -20,7 +20,9 @@ This is not a hedge of a directional view — it is two stacked positive-EV trad
 (sub-par pair + reward subsidy) with fill-risk as the only exposure.
 
 ## Why it lives inside rewards_pilot.py as its own block
-`st["pair"]` is tracked by `pair_follow()` on the pilot's existing :08/:38 cron, but:
+`st["pair"]` (now `st["pairs"]`, and since 2026-12-13 ~21:20 UTC owned by
+`pair_watch.py`'s 5-min auth-free cron against `pair_watch_state.json` — the pilot
+only reads it for report lines; see REWARDS_PILOT_FED.md for the full rationale), but:
 - it does **NOT** feed structural `trading_pnl` — the pilot's $0 kill barrier stays clean;
 - it has its **own kill line**: pair MTM < −$20 → cancel remaining clips, freeze block,
   Telegram, inventory held to resolution;

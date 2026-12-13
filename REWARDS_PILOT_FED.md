@@ -26,8 +26,17 @@ ladder is the thinnest claim on cash — its clips fill when cash frees up (tomo
 - Per-block kill: MTM < −$20 → cancel remaining clips, freeze block, Telegram;
   inventory held (manual exit decision then — see Indiana doc Gap 1 discussion).
 - Imbalance alarm: ≥50 sh net one side (= 2 clips) → one-shot Telegram.
-- Own line in the daily ~21:00 UTC report; tracked by `pair_follow()` on the pilot's
-  :08/:38 cron, independent of the structural pilot's frozen state.
+- Own line in the daily ~21:00 UTC report. **Tracking owner (restructured 2026-12-13
+  ~21:20 UTC, owner-approved):** `pair_watch.py` — a dedicated 5-min cron (`2-59/5`)
+  that is auth-free in steady state (positions + books are public; CLOB L2 creds are
+  derived only when a kill fires to cancel orders). It owns `pair_watch_state.json`
+  (migrated from the pilot's `st["pairs"]`); `rewards_pilot.py` (:08/:38) now only
+  READS that state for its report lines and no longer tracks the ladders itself.
+  Rationale: shock response is latency-bound — the 30-min heartbeat left up to 30 min
+  of one-sided bleed before a kill could react; 5-min shrinks that window 6× at zero
+  auth-cost (no api-key-derive races). The structural pilot keeps its 30-min cadence
+  (bookkeeping doesn't benefit from speed), and its frozen-state daily report now
+  still fires (marked FROZEN) instead of going silent.
 - Fills reconcile off positions v2 (ground truth); booked at clip price.
 
 ## Adverse-selection geometry (bounded, but know it)
