@@ -50,6 +50,55 @@ with `pdfinfo`/pypdf before showing.
 
 ---
 
+## R3 — Attribute a portfolio move to specific legs (mark vs cashable)
+
+**Ask:** "the portfolio moved $X, which legs did it?" / "is the drop due to <market>?"
+
+**Data:** `portfolio_positions.csv` — one row per position per hourly capture, appended by
+`portfolio_hourly.py` (cron :05). Columns: `ts_utc, title, outcome, condition_id, token_id,
+size, mark_px, mark_val, best_bid, best_ask, cashable_val`. Public endpoints only, so it
+costs no api-key derives. Starts 2026-12-14T06:05Z.
+
+**How to run (diff two captures):**
+```bash
+cd /home/hermes/polymarket && python3 - <<'EOF'
+import csv, collections
+rows = list(csv.DictReader(open("portfolio_positions.csv")))
+ts = sorted({r["ts_utc"] for r in rows})
+if len(ts) < 2:
+    raise SystemExit(f"only {len(ts)} capture(s) so far — wait for the next :05 cron")
+a, b = ts[-2], ts[-1]                       # or pick explicit timestamps
+def snap(t):
+    d = {}
+    for r in rows:
+        if r["ts_utc"] == t:
+            d[(r["title"], r["outcome"])] = (float(r["size"]), float(r["mark_val"]))
+    return d
+A, B = snap(a), snap(b)
+print(f"{a} -> {b}")
+for k in sorted(set(A) | set(B), key=lambda k: (B.get(k, (0, 0))[1] - A.get(k, (0, 0))[1])):
+    sa, va = A.get(k, (0.0, 0.0)); sb, vb = B.get(k, (0.0, 0.0))
+    if abs(vb - va) > 0.5 or sa != sb:
+        why = "EXIT" if k not in B else ("NEW" if k not in A else "mark" if abs(sa-sb) < .01 else "size")
+        print(f"  {k[0][:44]:46} {k[1]:4} {va:8.2f} -> {vb:8.2f}  ({vb-va:+7.2f}) {why}")
+print(f"positions mark: {sum(v[1] for v in A.values()):,.2f} -> {sum(v[1] for v in B.values()):,.2f}")
+EOF
+```
+
+**Reading it:** compare the per-leg mark delta against the headline `total_current_usdc` delta
+in `portfolio_hourly.csv`. Cash-side events (fills, redemptions, liquidations) show as `size`/
+`EXIT`/`NEW` rows plus a `cash_usdc` change; everything else is mark drift. `cashable_val`
+(size x best bid) is the honest floor — a leg whose `mark_val` sits far above it is a
+gap/one-sided-book artifact (Suez carried $16.30 marked vs $2.93 cashable; the `POS-CAP ...
+mark-air $` log line tracks the total).
+
+**Gotchas:** manual reruns inside the same second as the cron merge into one `ts_utc` group
+(duplicate rows, no corruption). Titles are quoted by the csv module — always read with
+`csv.DictReader`, never split on commas. Book-read failures blank `best_bid/cashable_val`
+(counted in the `POS-CAP ... book-read failed` count) — treat blank cashable as unknown, not zero.
+
+---
+
 ## Conventions applying to all entries
 - Never echo secrets (POLY_PK etc.); state files with keys are gitignored.
 - Chart/push commits go to github.com/adrbaragt/polymarket, main branch.

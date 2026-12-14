@@ -21,6 +21,14 @@ v2 (no auth). NEAR_CERTAIN threshold is the only tuning knob.
                       — "what the high-prob book pays if every one holds";
   * pinned_usdc     = USDC locked in resting unfilled orders (sum remaining x price),
                       so free cash and committed cash stay distinguishable.
+
+2026-12-14 addition (owner-requested): each capture ALSO appends one row per position to
+portfolio_positions.csv — size, data-api mark, live best bid/ask and the cashable value
+(size x best bid). Purpose: any portfolio move becomes exactly attributable after the
+fact by diffing two ts_utc groups. Marks on thin books are fiction that drifts with order
+churn (the Suez leg carried a $16.30 gap-artifact "mid" against $2.93 of real bids), so
+the cashable column is the honest floor. Book reads are public endpoints; a failed read
+blanks that leg's columns and never kills the capture.
 """
 import csv
 import datetime as dt
@@ -34,6 +42,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "portfolio_hourly.csv")
 ENVF = os.path.join(HERE, ".env")
 DATA = "https://data-api.polymarket.com"
+CLOB = "https://clob.polymarket.com"
+POS_OUT = os.path.join(HERE, "portfolio_positions.csv")
 NEAR_CERTAIN = 0.97     # positions priced strictly above this are marked at $1.00
 SIZE_MIN = 0.01         # ignore dust positions
 S = requests.Session()
@@ -41,6 +51,8 @@ S.headers.update({"User-Agent": "portfolio-hourly/1.0"})
 HEADER = ["ts_utc", "cash_usdc", "positions_mark_usdc", "total_current_usdc",
           "total_adjusted_usdc", "near_certain_uplift_usdc", "n_positions",
           "n_near_certain", "n_redeemable", "near_face_usdc", "pinned_usdc"]
+POS_HEADER = ["ts_utc", "title", "outcome", "condition_id", "token_id", "size",
+              "mark_px", "mark_val", "best_bid", "best_ask", "cashable_val"]
 
 
 def env(key, default=""):
@@ -94,6 +106,49 @@ def pinned_usdc():
             time.sleep(12 * (attempt + 1))
     print(f"pinned: capture failed ({type(last).__name__})", file=sys.stderr)
     return ""
+
+
+def best_ba(token):
+    """Top-of-book (bid, ask) from the public CLOB book; ('','') on failure."""
+    try:
+        b = S.get(f"{CLOB}/book", params={"token_id": token}, timeout=15).json()
+        bb = max((float(x["price"]) for x in b.get("bids", [])), default=0.0)
+        ba = min((float(x["price"]) for x in b.get("asks", [])), default=0.0)
+        return bb, ba
+    except Exception:
+        return "", ""
+
+
+def capture_positions(rows, ts):
+    """Append one row per position to portfolio_positions.csv (public endpoints only).
+    Returns (marked_sum, cashable_sum, n, n_book_failures); cashable sums only legs whose
+    book read succeeded, so `marked - cashable` stays a meaningful mark-vs-floor gap."""
+    fresh = not os.path.exists(POS_OUT)
+    marked = cashable = 0.0
+    n = nfail = 0
+    with open(POS_OUT, "a", newline="") as f:
+        w = csv.writer(f)
+        if fresh:
+            w.writerow(POS_HEADER)
+        for p in rows:
+            size = float(p.get("current_size") or 0)
+            if size <= SIZE_MIN:
+                continue
+            n += 1
+            px = float(p.get("current_price") or 0)
+            val = size * px
+            marked += val
+            bb, ba = best_ba(str(p.get("token_id") or ""))
+            if bb == "":
+                nfail += 1
+                cash_val = ""
+            else:
+                cash_val = round(size * bb, 2)
+                cashable += size * bb
+            w.writerow([ts, p.get("title") or "", p.get("outcome"),
+                        p.get("condition_id"), p.get("token_id"), round(size, 2),
+                        px, round(val, 2), bb, ba, cash_val])
+    return marked, cashable, n, nfail
 
 
 def positions(funder):
@@ -153,6 +208,14 @@ def main():
     print(f"{now:%Y-%m-%d %H:%M} UTC | CURRENT ${total_now:,.2f} "
           f"(cash ${raw:,.2f} + positions ${mark:,.2f}) | ADJUSTED ${total_adj:,.2f} "
           f"(+${total_adj-total_now:,.2f} from {n_near}/{n_pos} near-certain @100%)")
+    # per-position sidecar (public endpoints; never breaks the hourly capture above)
+    try:
+        m2, cash_l, n_legs, nfail = capture_positions(rows, now.strftime("%Y-%m-%dT%H:%M:%SZ"))
+        extra = f" | {nfail} leg(s) book-read failed" if nfail else ""
+        print(f"POS-CAP n={n_legs} marked ${m2:,.2f} cashable@bid ${cash_l:,.2f} "
+              f"mark-air ${m2-cash_l:,.2f}{extra}")
+    except Exception as e:
+        print(f"pos-cap error: {type(e).__name__} {str(e)[:120]}")
 
 
 if __name__ == "__main__":
