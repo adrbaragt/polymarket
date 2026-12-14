@@ -59,7 +59,9 @@ def build(out_path):
 
     # 3) free cash + pinned committed cash (pinned column exists only since 2026-12-13 17:09 UTC)
     pnp = np.array(pin)
-    pnp[~np.isnan(pnp)] = 0.0
+    pnp[np.isnan(pnp)] = 0.0   # fill MISSING pinned (pre-2026-12-13 17:09) with 0 so
+                               # stackplot works; real pinned values are kept (was inverted:
+                               # ~isnan zeroed the real values and left NaN, hiding the orange)
     cs = np.array(cash)
     a3.stackplot(ts, cs, pnp, labels=["Free cash (spendable)",
                                       "Pinned in resting orders"],
