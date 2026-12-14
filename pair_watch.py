@@ -6,7 +6,16 @@ pair-ladder shock response is latency-bound — fixed resting bids get lifted
 one-sided during a narrative repricing, and the imbalance alarm / kill-cancel
 can only act when a cycle notices. This watcher:
   * steady-state makes ZERO authenticated calls (positions + books are public);
-  * derives CLOB L2 credentials ONLY when a kill fires (cancel_orders);
+  * derives CLOB L2 credentials ONLY when a kill fires (cancel_orders) OR once an
+    hour for the order-status reconciliation (blind-spot fix 2026-12-14, below);
+  * hourly venue-status check: the watcher used to track FILLS (public positions)
+    and MTM (public books) but never asked the venue whether the clips were still
+    RESTING — venue- or owner-side removals were invisible until order_watch
+    noticed (the 2026-12-14 ladder removals went unremarked for hours). The
+    reconciliation marks gone any live order absent from the venue open list —
+    ONLY on a successful authed call, so an api-key 400 race can never false-mark
+    — and Telegrams once per removal event per block. Gone orders are excluded
+    from kill-cancel lists and shown as OFF BOOK in the beat line;
   * owns the blocks in pair_watch_state.json (migrated from
     rewards_pilot_state.json on first run; deploy files are the orders
     backstop — any order id present in a deploy file gets merged in, which is
@@ -34,6 +43,7 @@ SEEDS = [  # (deploy-file, label, default imbalance threshold in shares)
     ("fed_375_pair_deploy.json", "Fed 3.75% 2027", 50.0),
 ]
 KILL_USD = -20.0
+STATUS_INTERVAL = 3600   # seconds between venue order-status reconciliations (hourly)
 S = requests.Session()
 S.headers.update({"User-Agent": "pair-watch/1.0"})
 
@@ -86,6 +96,46 @@ def clob_client():
             last = e
             time.sleep(25 * (attempt + 1))   # de-collide the api-key derive race
     raise last
+
+
+def reconcile_order_status(blocks):
+    """Hourly venue order-liveness reconciliation (blind-spot fix 2026-12-14).
+
+    The watcher tracked FILLS (public positions) and MTM (public books) but never
+    asked the venue whether the clips were still RESTING, so silent removals
+    (venue- or owner-side) went unremarked for hours. This does ONE authed
+    get_open_orders per hour (gated by STATUS_INTERVAL, off the 5-min cycle): any
+    tracked order not currently live is marked gone, and each block with newly-gone
+    clips gets one terse Telegram. Filled orders are also absent from the open list,
+    so the wording says 'filled or removed' — the positions-based fill logic books
+    the good case separately. The gone mark prevents re-alerting the same clips.
+    """
+    events = []
+    try:
+        c = clob_client()
+        live = {o["id"] for o in (c.get_open_orders() or [])}
+    except Exception as e:  # noqa: BLE001
+        print("pair_watch: order-status reconcile failed (auth):", str(e)[:100])
+        return events
+    for b in blocks:
+        newly = []
+        for o in b.get("orders", []):
+            oid = o.get("id")
+            if not oid or o.get("done") or o.get("gone"):
+                continue
+            if oid not in live:
+                o["gone"] = True
+                o["gone_ts"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+                newly.append(o)
+        if not newly:
+            continue
+        resting = sum(1 for o in b.get("orders", [])
+                      if o.get("id") and not o.get("done") and not o.get("gone"))
+        events.append(f"OFF-BOOK {b.get('label')}: {len(newly)} clip(s) no longer "
+                      f"resting (filled or removed); {resting} still live")
+        telegram(f"⚠️ {b.get('label')} ladder: {len(newly)} clip(s) no longer resting "
+                 f"(filled or venue/owner removal); {resting} still live.")
+    return events
 
 
 def load_blocks():
@@ -145,12 +195,21 @@ def load_blocks():
     return blocks
 
 
-def save_blocks(blocks):
+def save_blocks(blocks, status_ts=None):
+    doc = {"blocks": blocks,
+           "updated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+    if status_ts is not None:
+        doc["status_ts"] = status_ts   # epoch of last order-liveness reconcile
     tmp = STATE + ".tmp"
-    json.dump({"blocks": blocks,
-               "updated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())},
-              open(tmp, "w"), indent=1)
+    json.dump(doc, open(tmp, "w"), indent=1)
     os.replace(tmp, STATE)
+
+
+def read_status_ts():
+    try:
+        return float(json.load(open(STATE)).get("status_ts") or 0)
+    except Exception:  # noqa: BLE001
+        return 0.0
 
 
 def main():
@@ -169,6 +228,14 @@ def main():
         print("pair_watch: positions read failed:", str(e)[:100])
         return
     events, beat = [], []
+    # hourly order-liveness reconciliation (blind-spot fix 2026-12-14): the 5-min
+    # cycle tracks fills/MTM from public data; this gate adds ONE authed venue
+    # check per hour (STATUS_INTERVAL) so clips that left the book — venue-side or
+    # owner-side — are marked gone and reported instead of silently vanishing.
+    status_ts = read_status_ts()
+    if time.time() - status_ts >= STATUS_INTERVAL:
+        events.extend(reconcile_order_status(active))
+        status_ts = time.time()
     kill_client = None
     for b in active:
         label = b.get("label", "pair")
@@ -217,7 +284,7 @@ def main():
                     if kill_client is None:
                         kill_client = clob_client()
                     ids = [o["id"] for o in b.get("orders", []) if o.get("id")
-                           and not o.get("done")]
+                           and not o.get("done") and not o.get("gone")]
                     kill_client.cancel_orders(ids)
                     b["killed"] = True
                     b["kill_reason"] = (f"pair MTM {mtm:+.2f} < "
@@ -232,7 +299,7 @@ def main():
                     events.append(f"KILL PENDING {label}: cancel failed "
                                   f"({str(e)[:60]}), retrying next cycle")
                     print(f"pair_watch kill-cancel failed for {label}: {str(e)[:120]}")
-    save_blocks(blocks)
+    save_blocks(blocks, status_ts)
     for e in events:
         print(f"pair_watch EVENT {e}")
     print("pair_watch ok | " + " | ".join(beat))
