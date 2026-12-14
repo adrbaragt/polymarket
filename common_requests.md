@@ -56,8 +56,14 @@ with `pdfinfo`/pypdf before showing.
 
 **Data:** `portfolio_positions.csv` — one row per position per hourly capture, appended by
 `portfolio_hourly.py` (cron :05). Columns: `ts_utc, title, outcome, condition_id, token_id,
-size, mark_px, mark_val, best_bid, best_ask, cashable_val`. Public endpoints only, so it
-costs no api-key derives. Starts 2026-12-14T06:05Z.
+size, mark_px, mark_val, best_bid, best_ask, cashable_val, air_usdc` (`air_usdc` =
+mark_val − cashable_val, logged per leg and as `mark_air_usdc` on the headline CSV since
+06:10 UTC 2026-12-14; older rows blank — pad-tolerant). Air = dollars of mark that would
+evaporate selling every leg at today's best bid: latent fragility / wealth recoverable only
+by holding to resolution. Failed book reads skip the leg from air sums (air is a floor,
+never inflated). Public endpoints only, so no api-key derives. Starts 2026-12-14T06:05Z.
+Air trend is an early warning: air widening on a leg while its mark is flat = book
+gapping before the mark catches up (Suez pattern).
 
 **How to run (diff two captures):**
 ```bash

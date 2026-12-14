@@ -29,6 +29,14 @@ fact by diffing two ts_utc groups. Marks on thin books are fiction that drifts w
 churn (the Suez leg carried a $16.30 gap-artifact "mid" against $2.93 of real bids), so
 the cashable column is the honest floor. Book reads are public endpoints; a failed read
 blanks that leg's columns and never kills the capture.
+
+2026-12-14 addition (second pass): AIR = mark - cashable, logged per leg (air_usdc) and
+summed on the headline CSV (mark_air_usdc). It is the portfolio's latent fragility: the
+dollars that would evaporate selling every leg at today's best bid, i.e. the wealth
+recoverable only by holding to resolution. Near-certains carry ~zero air; air concentrates
+in thin/gapped books, and a leg whose air WIDENS while its mark is flat is an early-warning
+of a book gapping under an information event (Suez: air 1c -> 82c before the mark moved).
+Failed book reads are skipped from the sum, so air is always a floor estimate, never inflated.
 """
 import csv
 import datetime as dt
@@ -50,9 +58,10 @@ S = requests.Session()
 S.headers.update({"User-Agent": "portfolio-hourly/1.0"})
 HEADER = ["ts_utc", "cash_usdc", "positions_mark_usdc", "total_current_usdc",
           "total_adjusted_usdc", "near_certain_uplift_usdc", "n_positions",
-          "n_near_certain", "n_redeemable", "near_face_usdc", "pinned_usdc"]
+          "n_near_certain", "n_redeemable", "near_face_usdc", "pinned_usdc",
+          "mark_air_usdc"]
 POS_HEADER = ["ts_utc", "title", "outcome", "condition_id", "token_id", "size",
-              "mark_px", "mark_val", "best_bid", "best_ask", "cashable_val"]
+              "mark_px", "mark_val", "best_bid", "best_ask", "cashable_val", "air_usdc"]
 
 
 def env(key, default=""):
@@ -145,10 +154,29 @@ def capture_positions(rows, ts):
             else:
                 cash_val = round(size * bb, 2)
                 cashable += size * bb
+            air = "" if cash_val == "" else round(val - float(cash_val), 2)
             w.writerow([ts, p.get("title") or "", p.get("outcome"),
                         p.get("condition_id"), p.get("token_id"), round(size, 2),
-                        px, round(val, 2), bb, ba, cash_val])
+                        px, round(val, 2), bb, ba, cash_val, air])
     return marked, cashable, n, nfail
+
+
+def mark_air_usdc(rows):
+    """Total air of the headline capture: sum(mark_val - size*best_bid) over legs whose
+    book read succeeded. Air = dollars of mark that would evaporate selling every leg at
+    today's best bid. Public endpoints; a failed read contributes nothing to either side
+    of the sum (the leg is simply skipped), so air stays a floor-estimate, never inflated."""
+    tot = 0.0
+    for p in rows:
+        size = float(p.get("current_size") or 0)
+        if size <= SIZE_MIN:
+            continue
+        px = float(p.get("current_price") or 0)
+        bb, _ = best_ba(str(p.get("token_id") or ""))
+        if bb == "":
+            continue
+        tot += size * (px - bb)
+    return tot
 
 
 def positions(funder):
@@ -198,22 +226,38 @@ def main():
                     cells = next(csv.reader([ln]))
                     w.writerow(cells + [""] * (len(HEADER) - len(cells)))
     pinned = pinned_usdc()
+    air = mark_air_usdc(rows)
     with open(OUT, "a", newline="") as f:
         w = csv.writer(f)
         if not head_exists:
             w.writerow(HEADER)
         w.writerow([now.strftime("%Y-%m-%dT%H:%M:%SZ"), round(raw, 2), round(mark, 2),
                     round(total_now, 2), round(total_adj, 2), round(total_adj - total_now, 2),
-                    n_pos, n_near, n_redeem, round(near_face, 2), pinned])
+                    n_pos, n_near, n_redeem, round(near_face, 2), pinned, round(air, 2)])
     print(f"{now:%Y-%m-%d %H:%M} UTC | CURRENT ${total_now:,.2f} "
           f"(cash ${raw:,.2f} + positions ${mark:,.2f}) | ADJUSTED ${total_adj:,.2f} "
           f"(+${total_adj-total_now:,.2f} from {n_near}/{n_pos} near-certain @100%)")
     # per-position sidecar (public endpoints; never breaks the hourly capture above)
+    # sidecar migration: pad older rows to the current width (air_usdc added 2026-12-14)
+    if os.path.exists(POS_OUT):
+        with open(POS_OUT) as f:
+            pl = f.readline().strip()
+        if pl.split(",")[0] != POS_HEADER[0] or len(pl.split(",")) < len(POS_HEADER):
+            with open(POS_OUT) as f:
+                sbody = f.readlines()
+            if sbody and sbody[0].startswith("ts_utc"):
+                sbody = sbody[1:]
+            with open(POS_OUT, "w", newline="") as f:
+                w = csv.writer(f)
+                w.writerow(POS_HEADER)
+                for ln in sbody:
+                    cells = next(csv.reader([ln]))
+                    w.writerow(cells + [""] * (len(POS_HEADER) - len(cells)))
     try:
         m2, cash_l, n_legs, nfail = capture_positions(rows, now.strftime("%Y-%m-%dT%H:%M:%SZ"))
         extra = f" | {nfail} leg(s) book-read failed" if nfail else ""
         print(f"POS-CAP n={n_legs} marked ${m2:,.2f} cashable@bid ${cash_l:,.2f} "
-              f"mark-air ${m2-cash_l:,.2f}{extra}")
+              f"air ${air:,.2f}{extra}")
     except Exception as e:
         print(f"pos-cap error: {type(e).__name__} {str(e)[:120]}")
 
