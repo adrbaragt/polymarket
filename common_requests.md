@@ -5,16 +5,20 @@ Each entry: what to ask → exact how-to. Keep entries terse and operational.
 
 ---
 
-## R1 — Portfolio 3-panel chart (total / high-prob-at-$1 / cash+pinned)
+## R1 — Portfolio 4-panel chart (total / high-prob-at-$1 / cash-out / cash+pinned)
 
-**Ask:** "Make me the portfolio graph" / "the 3-panel chart" / "refresh the portfolio PNG".
+**Ask:** "Make me the portfolio graph" / "the 4-panel chart" / "refresh the portfolio PNG".
 
-**What it produces:** `polymarket/out/portfolio_3panel.png`, three stacked panels from
+**What it produces:** `polymarket/out/portfolio_4panel.png`, four stacked panels from
 `polymarket/portfolio_hourly.csv` (hourly logger, cron):
 1. **Portfolio total** — cash + positions at mark (`total_current_usdc`), dark line + indigo fill.
 2. **High-prob positions counted at $1/sh** — book valued at redemption for every near-certain
    leg (>0.97; `total_adjusted_usdc`). Pure face value of those legs = `near_face_usdc` column.
-3. **Cash view** — green free/spendable cash (`cash_usdc`) stacked under orange pinned-in-resting-
+3. **Cash-out value** — `total_current_usdc` minus `mark_air_usdc`: what you would REALISE selling
+   everything at the best bid right now. The shaded gap to panel 1 is the **air** (liquidity
+   discount), largest on the wrong side of a wide/gapped book. air is logged only since
+   2026-12-14 06:10 UTC, so this panel is blank before that (no fabricated history).
+4. **Cash view** — green free/spendable cash (`cash_usdc`) stacked under orange pinned-in-resting-
    orders (`pinned_usdc`; only logged since 2026-12-13 17:09 UTC, older rows blank).
 
 **How to run (one command):**
@@ -24,9 +28,9 @@ cd /home/hermes/polymarket && python3 gen_portfolio_chart.py
 
 **Publish (optional, when asked for a link):**
 ```bash
-cd /home/hermes/polymarket && git add out/portfolio_3panel.png && \
+cd /home/hermes/polymarket && git add out/portfolio_4panel.png && \
   git commit -q -m "portfolio charts: refresh" && git push -q origin main
-# raw link (always latest): https://raw.githubusercontent.com/adrbaragt/polymarket/main/out/portfolio_3panel.png
+# raw link (always latest): https://raw.githubusercontent.com/adrbaragt/polymarket/main/out/portfolio_4panel.png
 ```
 
 **Data notes / gotchas:**
@@ -34,6 +38,8 @@ cd /home/hermes/polymarket && git add out/portfolio_3panel.png && \
   blank for older rows — plot code must tolerate empty strings (see `gen_portfolio_chart.py`).
 - Cash figure is CLOB collateral balance; it EXCLUDES funds locked in unfilled resting orders
   (that's the `pinned_usdc` band). Free + pinned ≈ gross spendable.
+- `mark_air_usdc` = Σ(mark − size×best_bid) over legs whose book read succeeded; a FLOOR estimate
+  (failed reads skipped, never inflated). Cash-out (panel 3) = total − air. Logged since 2026-12-14.
 - Colors/style live in the script; change there, not ad-hoc, so reruns stay identical.
 
 ---

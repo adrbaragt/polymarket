@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
-"""Render the standard 3-panel portfolio chart from portfolio_hourly.csv.
+"""Render the standard 4-panel portfolio chart from portfolio_hourly.csv.
 
 Panels top->bottom:
   1. Portfolio total (cash + positions at mark) — dark line + indigo fill.
   2. Book valued with high-prob positions at $1/sh (total_adjusted_usdc).
-  3. Cash view — green free cash stacked under orange pinned-in-orders.
+  3. Cash-out value = total minus air — what you would REALISE selling everything
+     at the best bid right now. The shaded gap between the mark total and the
+     cash-out line is the "air": the liquidity discount, largest when you are on
+     the wrong side of a wide-spread / gapped book. air is logged only since
+     2026-12-14 06:10 UTC, so this panel plots where air is real and stays blank
+     before that (no fabricated history).
+  4. Cash view — green free cash stacked under orange pinned-in-orders.
 
-Output: out/portfolio_3panel.png  (overwrite). Run any time; safe/idempotent.
+Output: out/portfolio_4panel.png  (overwrite). Run any time; safe/idempotent.
     python3 gen_portfolio_chart.py [--out PATH]
 """
 import argparse
@@ -27,20 +33,22 @@ CSV = os.path.join(HERE, "portfolio_hourly.csv")
 def build(out_path):
     rows = list(csv.DictReader(open(CSV)))
     ts   = [dt.datetime.strptime(r["ts_utc"], "%Y-%m-%dT%H:%M:%SZ") for r in rows]
-    tot  = [float(r["total_current_usdc"]) for r in rows]
+    tot  = np.array([float(r["total_current_usdc"]) for r in rows])
     adj  = [float(r["total_adjusted_usdc"]) for r in rows]
     cash = [float(r["cash_usdc"]) for r in rows]
     pin  = [float(r["pinned_usdc"]) if r.get("pinned_usdc") else np.nan for r in rows]
     upl  = [float(r["near_certain_uplift_usdc"]) for r in rows]
+    air  = np.array([float(r["mark_air_usdc"]) if r.get("mark_air_usdc") else np.nan
+                     for r in rows])
 
-    fig, (a1, a2, a3) = plt.subplots(3, 1, figsize=(10, 8.6), sharex=True,
-                                     gridspec_kw={"height_ratios": [3, 2, 2]})
+    fig, (a1, a2, a3, a4) = plt.subplots(4, 1, figsize=(10, 11.0), sharex=True,
+                                         gridspec_kw={"height_ratios": [3, 2, 2, 2]})
     fig.suptitle("Polymarket portfolio — hourly captures (UTC)",
                  fontsize=13, fontweight="bold")
 
     # 1) headline: total value
     a1.plot(ts, tot, color="#263238", lw=1.8)
-    a1.fill_between(ts, min(tot) * 0.997, tot, alpha=0.18, color="#5c6bc0")
+    a1.fill_between(ts, float(min(tot)) * 0.997, tot, alpha=0.18, color="#5c6bc0")
     a1.set_ylabel("Total USD")
     a1.set_title("Portfolio total — cash + positions at mark", fontsize=10, loc="left")
     a1.grid(alpha=0.25)
@@ -57,25 +65,48 @@ def build(out_path):
     a2.annotate(f"${adj[-1]:,.0f}", (ts[-1], adj[-1]), textcoords="offset points",
                 xytext=(6, 4), fontsize=9, fontweight="bold", color="#00897b")
 
-    # 3) free cash + pinned committed cash (pinned column exists only since 2026-12-13 17:09 UTC)
+    # 3) CASH-OUT value = total - air. air = mark above cashable-at-best-bid; it is the
+    #    liquidity discount you pay to get out NOW (worst on the wrong side of a wide or
+    #    gapped book). Plotted only where air is real (logged since 2026-12-14 06:10 UTC);
+    #    blank before that rather than fabricating history.
+    cash_out = tot - air                        # NaN wherever air is NaN
+    vidx = np.where(~np.isnan(cash_out))[0]
+    a3.set_ylabel("USD")
+    a3.set_title("Cash-out value — total minus air (realisable selling everything at best "
+                 "bid now; shaded gap = liquidity discount)", fontsize=10, loc="left")
+    a3.grid(alpha=0.25)
+    if len(vidx):
+        ts_v = [ts[int(i)] for i in vidx]
+        a3.plot(ts_v, cash_out[vidx], color="#8e24aa", lw=1.8,
+                label="Cash-out value (sell all at best bid)")
+        a3.fill_between(ts_v, cash_out[vidx], tot[vidx], color="#8e24aa", alpha=0.16,
+                        label="air — mark above cash-out (liquidity discount)")
+        a3.legend(loc="upper right", fontsize=8)
+        li = int(vidx[-1])
+        a3.annotate(f"${cash_out[li]:,.0f}", (ts[li], cash_out[li]),
+                    textcoords="offset points", xytext=(6, -9),
+                    fontsize=9, fontweight="bold", color="#8e24aa")
+        a3.annotate(f"air ${air[li]:.2f}", (ts[li], tot[li]),
+                    textcoords="offset points", xytext=(6, 4),
+                    fontsize=8, color="#8e24aa")
+
+    # 4) free cash + pinned committed cash (pinned column exists only since 2026-12-13 17:09)
     pnp = np.array(pin)
-    pnp[np.isnan(pnp)] = 0.0   # fill MISSING pinned (pre-2026-12-13 17:09) with 0 so
-                               # stackplot works; real pinned values are kept (was inverted:
-                               # ~isnan zeroed the real values and left NaN, hiding the orange)
+    pnp[np.isnan(pnp)] = 0.0   # fill MISSING pinned with 0 so stackplot works; keep real values
     cs = np.array(cash)
-    a3.stackplot(ts, cs, pnp, labels=["Free cash (spendable)",
+    a4.stackplot(ts, cs, pnp, labels=["Free cash (spendable)",
                                       "Pinned in resting orders"],
                  colors=["#4caf50", "#ff9800"], alpha=0.8)
-    a3.set_ylabel("USD")
-    a3.set_ylim(0, max(cs.max(), (cs + pnp).max()) * 1.15)
-    a3.legend(loc="upper right", fontsize=8)
-    a3.set_title("Cash view", fontsize=10, loc="left")
-    a3.grid(alpha=0.25)
-    a3.xaxis.set_major_formatter(mdates.DateFormatter("%b %d\n%H:%M"))
-    a3.xaxis.set_major_locator(mdates.HourLocator(interval=3))
+    a4.set_ylabel("USD")
+    a4.set_ylim(0, max(cs.max(), (cs + pnp).max()) * 1.15)
+    a4.legend(loc="upper right", fontsize=8)
+    a4.set_title("Cash view", fontsize=10, loc="left")
+    a4.grid(alpha=0.25)
+    a4.xaxis.set_major_formatter(mdates.DateFormatter("%b %d\n%H:%M"))
+    a4.xaxis.set_major_locator(mdates.HourLocator(interval=3))
 
     for sp in ("top", "right"):
-        for ax in (a1, a2, a3):
+        for ax in (a1, a2, a3, a4):
             ax.spines[sp].set_visible(False)
     fig.text(0.99, 0.005, f"last: {ts[-1]:%Y-%m-%d %H:%M} UTC | n={len(rows)} rows",
              ha="right", fontsize=7, color="#777777")
@@ -87,7 +118,7 @@ def build(out_path):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default=os.path.join(HERE, "out", "portfolio_3panel.png"))
+    ap.add_argument("--out", default=os.path.join(HERE, "out", "portfolio_4panel.png"))
     a = ap.parse_args()
     n, t, ad = build(a.out)
     print(f"wrote {a.out} | n={n} rows | total ${t:,.0f} | adj ${ad:,.0f}")
