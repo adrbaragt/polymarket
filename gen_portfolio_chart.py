@@ -81,7 +81,6 @@ def build(out_path):
                 label="Cash-out value (sell all at best bid)")
         a3.fill_between(ts_v, cash_out[vidx], tot[vidx], color="#8e24aa", alpha=0.16,
                         label="air — mark above cash-out (liquidity discount)")
-        a3.legend(loc="upper right", fontsize=8)
         li = int(vidx[-1])
         a3.annotate(f"${cash_out[li]:,.0f}", (ts[li], cash_out[li]),
                     textcoords="offset points", xytext=(6, -9),
@@ -94,16 +93,39 @@ def build(out_path):
     pnp = np.array(pin)
     pnp[np.isnan(pnp)] = 0.0   # fill MISSING pinned with 0 so stackplot works; keep real values
     cs = np.array(cash)
-    a4.stackplot(ts, cs, pnp, labels=["Free cash (spendable)",
-                                      "Pinned in resting orders"],
+    # Cash-view fix (owner: "I have less than $1000 in cash"): cash_usdc IS the total
+    # balance; pinned_usdc is a CLAIM against it, not extra money. The old stackplot(cs, pnp)
+    # double-counted (~$1,240 drawn when actual cash is $618.50). Correct split so the stack
+    # totals to the balance: free = balance - pinned (floor 0); pinned band capped at balance.
+    free = np.maximum(cs - pnp, 0.0)
+    pinned_band = np.minimum(pnp, cs)
+    a4.stackplot(ts, free, pinned_band, labels=["Free cash (spendable)",
+                                                "Pinned in resting orders"],
                  colors=["#4caf50", "#ff9800"], alpha=0.8)
     a4.set_ylabel("USD")
-    a4.set_ylim(0, max(cs.max(), (cs + pnp).max()) * 1.15)
-    a4.legend(loc="upper right", fontsize=8)
+    a4.set_ylim(0, max(cs.max(), (free + pinned_band).max()) * 1.15)
+    if len(cs) and pnp[-1] > cs[-1]:
+        a4.annotate(f"pinned ${pnp[-1]:,.0f} > cash ${cs[-1]:,.0f} → free ≈ $0",
+                    xy=(ts[-1], cs[-1]), textcoords="offset points", xytext=(-6, 8),
+                    ha="right", fontsize=7.5, color="#e65100")
     a4.set_title("Cash view", fontsize=10, loc="left")
     a4.grid(alpha=0.25)
     a4.xaxis.set_major_formatter(mdates.DateFormatter("%b %d\n%H:%M"))
     a4.xaxis.set_major_locator(mdates.HourLocator(interval=3))
+
+    # Single consolidated legend for the two BOTTOM panels (Cash-out + Cash view), placed
+    # at the figure's top-right (owner request). Per-panel legends removed above.
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch
+    leg = [Line2D([0], [0], color="#8e24aa", lw=2,
+                  label="Cash-out value (sell all at best bid)"),
+           Patch(facecolor="#8e24aa", alpha=0.35,
+                 label="air — mark above cash-out (liquidity discount)"),
+           Patch(facecolor="#4caf50", alpha=0.85, label="Free cash (spendable)"),
+           Patch(facecolor="#ff9800", alpha=0.85, label="Pinned in resting orders")]
+    fig.legend(handles=leg, loc="upper right", bbox_to_anchor=(1.0, 1.0),
+               borderaxespad=0.2, frameon=True, framealpha=0.93,
+               facecolor="white", edgecolor="#cccccc", fontsize=8)
 
     for sp in ("top", "right"):
         for ax in (a1, a2, a3, a4):
