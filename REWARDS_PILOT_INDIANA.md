@@ -7,6 +7,16 @@ Folded into the rewards pilot 2026-12-13 (owner-approved, full unpinned cash $27
 > added per owner request; see `REWARDS_PILOT_FED.md`. This block's rules below are
 > unchanged; its imbalance threshold moved into the block (`imbalance_sh: 142`).
 
+> **2026-12-14 redeploy (owner):** the clips above were removed by the owner (separate
+> session) and the ladder redeployed **share-symmetric at ~$200**: 4×51 sh YES @ 0.31 +
+> 4×51 sh NO @ 0.67 (204 sh/side, $199.92, pair 0.98). Equal *shares* per side so
+> completed pairs lock the spread with no naked directional side — the owner chose this
+> over literal $100/side, which at 0.31/0.67 would have left ~173 net naked YES. Lives
+> in `pair_watch_state.json`, tracked by `pair_watch.py`, which since 2026-12-14 also
+> runs an hourly order-liveness reconcile (marks clips that left the book + one Telegram
+> per block) — closing the blind spot that let the removals go unremarked. Tool:
+> `ladder_redeploy.py`.
+
 ## What it is
 Market: "Will Indiana enact a data center moratorium by December 31, 2028?"
 (event `indiana-enacts-data-center-moratorium-by-20260929`, cid `0x22f8fd30...3535d`).

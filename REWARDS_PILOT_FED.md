@@ -4,6 +4,13 @@ Folded into the rewards pilot 2026-12-13 ~20:20 UTC (owner: "Add to the pilot th
 Fed 3.75% one"). Sibling of the Indiana Dec-2028 ladder; both live as independent
 blocks in `st["pairs"]` inside `rewards_pilot_state.json`.
 
+> **2026-12-14 redeploy (owner):** clips removed by the owner (separate session) and
+> redeployed **share-symmetric at ~$200**: 4×51 sh YES @ 0.12 + 4×51 sh NO @ 0.87
+> (204 sh/side, $201.96, pair 0.99). Equal *shares* per side → completed pairs lock the
+> spread with no naked side. Supersedes the 0.15/0.83 $98 + $172-topup structure below.
+> Now lives in `pair_watch_state.json`, tracked by `pair_watch.py` (hourly
+> order-liveness reconcile added 2026-12-14). Tool: `ladder_redeploy.py`.
+
 ## What it is
 Market: "Will the Fed's upper bound reach 3.75% or lower in 2027?"
 (slug `will-the-feds-upper-bound-reach-3pt75-or-lower-in-2027`,
