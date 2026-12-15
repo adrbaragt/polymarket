@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
-"""portfolio_hourly.py — hourly portfolio-value capture (indefinite cron, no end date).
+"""portfolio_hourly.py — portfolio-value capture (indefinite cron, no end date).
 
-Appends ONE row per hour to portfolio_hourly.csv with two headline numbers on the
+Cadence: 4x/hour (cron 5-59/15) since 2026-12-15, was hourly (:05) 2026-12-12..14.
+The sidecar and headline rows are cadence-agnostic; chart x-axes and diff scripts
+should assume <=15-min spacing, never exactly 60.
+
+Appends ONE row per capture to portfolio_hourly.csv with two headline numbers on the
 same row:
   * total_current_usdc  = raw USDC cash + every position at mark-to-market
                           (size x current_price). Reserved-but-unfilled cash is part

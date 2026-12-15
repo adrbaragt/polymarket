@@ -43,7 +43,7 @@ def build(out_path):
 
     fig, (a1, a2, a3, a4) = plt.subplots(4, 1, figsize=(10, 11.0), sharex=True,
                                          gridspec_kw={"height_ratios": [3, 2, 2, 2]})
-    fig.suptitle("Polymarket portfolio — hourly captures (UTC)",
+    fig.suptitle("Polymarket portfolio — 15-min captures (UTC)",
                  fontsize=13, fontweight="bold")
 
     # 1) headline: total value

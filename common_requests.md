@@ -10,7 +10,7 @@ Each entry: what to ask → exact how-to. Keep entries terse and operational.
 **Ask:** "Make me the portfolio graph" / "the 4-panel chart" / "refresh the portfolio PNG".
 
 **What it produces:** `polymarket/out/portfolio_4panel.png`, four stacked panels from
-`polymarket/portfolio_hourly.csv` (hourly logger, cron):
+`polymarket/portfolio_hourly.csv` (15-min logger, cron 5-59/15):
 1. **Portfolio total** — cash + positions at mark (`total_current_usdc`), dark line + indigo fill.
 2. **High-prob positions counted at $1/sh** — book valued at redemption for every near-certain
    leg (>0.97; `total_adjusted_usdc`). Pure face value of those legs = `near_face_usdc` column.
@@ -34,7 +34,8 @@ cd /home/hermes/polymarket && git add out/portfolio_4panel.png && \
 ```
 
 **Data notes / gotchas:**
-- Source CSV grows hourly via `portfolio_hourly.py` cron (:05); columns added later are padded
+- Source CSV grows 4x/hour via `portfolio_hourly.py` cron (5-59/15; was :05 hourly until 2026-12-15);
+  columns added later are padded
   blank for older rows — plot code must tolerate empty strings (see `gen_portfolio_chart.py`).
 - Cash figure is CLOB collateral balance; it EXCLUDES funds locked in unfilled resting orders
   (that's the `pinned_usdc` band). Free + pinned ≈ gross spendable.
@@ -60,8 +61,8 @@ with `pdfinfo`/pypdf before showing.
 
 **Ask:** "the portfolio moved $X, which legs did it?" / "is the drop due to <market>?"
 
-**Data:** `portfolio_positions.csv` — one row per position per hourly capture, appended by
-`portfolio_hourly.py` (cron :05). Columns: `ts_utc, title, outcome, condition_id, token_id,
+**Data:** `portfolio_positions.csv` — one row per position per capture, appended by
+`portfolio_hourly.py` (cron 5-59/15, 4x/hour since 2026-12-15). Columns: `ts_utc, title, outcome, condition_id, token_id,
 size, mark_px, mark_val, best_bid, best_ask, cashable_val, air_usdc` (`air_usdc` =
 mark_val − cashable_val, logged per leg and as `mark_air_usdc` on the headline CSV since
 06:10 UTC 2026-12-14; older rows blank — pad-tolerant). Air = dollars of mark that would
