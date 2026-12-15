@@ -3,7 +3,14 @@
 
 Panels top->bottom:
   1. Portfolio total (cash + positions at mark) — dark line + indigo fill.
-  2. Book valued with high-prob positions at $1/sh (total_adjusted_usdc).
+  2. Certainty-adjusted book — positions above a threshold valued at $1/sh
+     (resolve-to-certainty). OWNER SPEC 2026-12-15: show the threshold FAMILY —
+     the current 97% line (full history, total_adjusted_usdc) plus similar lines
+     at 95%, 90% and 75%, computed per capture from portfolio_positions.csv as
+         adjusted_θ(t) = cash(t) + Σ[ size if mark_px > θ else mark_val ]
+     plotted ONLY where per-position captures exist (since 2026-12-14 06:05 UTC;
+     no fabricated history — same doctrine as the air panel). The computed 97%
+     series is consistency-checked against the logged total_adjusted_usdc.
   3. Cash-out value = total minus air — what you would REALISE selling everything
      at the best bid right now. The shaded gap between the mark total and the
      cash-out line is the "air": the liquidity discount, largest when you are on
@@ -11,6 +18,9 @@ Panels top->bottom:
      2026-12-14 06:10 UTC, so this panel plots where air is real and stays blank
      before that (no fabricated history).
   4. Cash view — green free cash stacked under orange pinned-in-orders.
+
+LEGEND PLACEMENT (OWNER SPEC 2026-12-15): every panel carries its OWN legend at
+its TOP-LEFT (loc="upper left", small frame). No consolidated figure-level legend.
 
 Output: out/portfolio_4panel.png  (overwrite). Run any time; safe/idempotent.
     python3 gen_portfolio_chart.py [--out PATH]
@@ -28,6 +38,51 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CSV = os.path.join(HERE, "portfolio_hourly.csv")
+POS_CSV = os.path.join(HERE, "portfolio_positions.csv")
+
+# Owner spec 2026-12-15 — certainty-threshold family for panel 2 (θ -> color, linewidth).
+THETA_STYLES = {0.97: ("#00897b", 1.8), 0.95: ("#0288d1", 1.4),
+                0.90: ("#7cb342", 1.4), 0.75: ("#f9a825", 1.4)}
+
+
+def threshold_adjusted(hourly_by_ts):
+    """Certainty-adjusted book at θ ∈ {97, 95, 90, 75}% from the per-position captures.
+
+    adjusted_θ(t) = cash(t) + Σ[ size if mark_px(t) > θ else mark_val(t) ]
+    Returns ({θ: {ts_str: value}}, max|computed97 - logged_adjusted|) — the second
+    element is the consistency check that the join reproduces total_adjusted_usdc.
+    """
+    if not os.path.exists(POS_CSV):
+        return {}, None
+    per_ts = {}
+    seen = set()
+    for r in csv.DictReader(open(POS_CSV)):
+        try:
+            t = r["ts_utc"]
+            tok = r.get("token_id") or ""
+            if tok:
+                if (t, tok) in seen:
+                    continue  # duplicate append (observed: 2026-12-14T06:05 capture doubled) — keep first
+                seen.add((t, tok))
+            per_ts.setdefault(t, []).append(
+                (float(r["size"]), float(r["mark_px"]), float(r["mark_val"])))
+        except (KeyError, ValueError, TypeError):
+            continue
+    out = {th: {} for th in THETA_STYLES}
+    cons = None
+    for t, legs in per_ts.items():
+        hr = hourly_by_ts.get(t)
+        if hr is None:
+            continue
+        csh = float(hr["cash_usdc"])
+        for th in THETA_STYLES:
+            out[th][t] = csh + sum(sz if px > th else mv for sz, px, mv in legs)
+        try:
+            d = abs(out[0.97][t] - float(hr["total_adjusted_usdc"]))
+            cons = d if cons is None else max(cons, d)
+        except (KeyError, ValueError):
+            pass
+    return out, cons
 
 
 def build(out_path):
@@ -55,15 +110,34 @@ def build(out_path):
     a1.annotate(f"${tot[-1]:,.0f}", (ts[-1], tot[-1]), textcoords="offset points",
                 xytext=(6, 4), fontsize=9, fontweight="bold")
 
-    # 2) high-prob positions counted at $1/share (book adjusted to redemption value)
-    a2.plot(ts, adj, color="#00897b", lw=1.8)
-    a2.fill_between(ts, min(adj) * 0.997, adj, alpha=0.15, color="#00897b")
+    # 2) certainty-adjusted book — OWNER SPEC 2026-12-15: threshold FAMILY.
+    #    The 97% line is the current one (full history, logged total_adjusted_usdc);
+    #    95/90/75% siblings come from the per-position captures (portfolio_positions.csv),
+    #    plotted only where those exist. Legend top-left per owner spec.
+    hourly_by_ts = {r["ts_utc"]: r for r in rows}
+    thresh, cons_diff = threshold_adjusted(hourly_by_ts)
+    col97, lw97 = THETA_STYLES[0.97]
+    a2.plot(ts, adj, color=col97, lw=lw97, label="97% — current line (resolves to certainty)")
+    a2.fill_between(ts, min(adj) * 0.997, adj, alpha=0.15, color=col97)
+    for th in (0.95, 0.90, 0.75):
+        series = thresh.get(th, {})
+        if not series:
+            continue
+        pts = sorted((dt.datetime.strptime(t, "%Y-%m-%dT%H:%M:%SZ"), v)
+                     for t, v in series.items())
+        col, lw = THETA_STYLES[th]
+        a2.plot([p[0] for p in pts], [p[1] for p in pts], color=col, lw=lw,
+                label=f">{int(th * 100)}% at $1/sh")
     a2.set_ylabel("USD")
-    a2.set_title("Book valued with high-prob positions at $1/sh (near-certain > 0.97; "
-                 f"+${upl[-1]:.2f} uplift today)", fontsize=10, loc="left")
+    a2.set_title("Certainty-adjusted book — positions above threshold valued at \\$1/sh "
+                 f"(97% current: +\\${upl[-1]:.2f} uplift today; 95/90/75% from per-position "
+                 "captures since Dec 14)", fontsize=10, loc="left")
     a2.grid(alpha=0.25)
     a2.annotate(f"${adj[-1]:,.0f}", (ts[-1], adj[-1]), textcoords="offset points",
-                xytext=(6, 4), fontsize=9, fontweight="bold", color="#00897b")
+                xytext=(6, 4), fontsize=9, fontweight="bold", color=col97)
+    a2.legend(loc="upper left", fontsize=7.5, framealpha=0.9)
+    if cons_diff is not None:
+        print(f"consistency: computed 97% line vs logged adjusted — max |diff| ${cons_diff:.4f}")
 
     # 3) CASH-OUT value = total - air. air = mark above cashable-at-best-bid; it is the
     #    liquidity discount you pay to get out NOW (worst on the wrong side of a wide or
@@ -88,6 +162,7 @@ def build(out_path):
         a3.annotate(f"air ${air[li]:.2f}", (ts[li], tot[li]),
                     textcoords="offset points", xytext=(6, 4),
                     fontsize=8, color="#8e24aa")
+        a3.legend(loc="upper left", fontsize=7.5, framealpha=0.9)
 
     # 4) free cash + pinned committed cash (pinned column exists only since 2026-12-13 17:09)
     pnp = np.array(pin)
@@ -105,27 +180,17 @@ def build(out_path):
     a4.set_ylabel("USD")
     a4.set_ylim(0, max(cs.max(), (free + pinned_band).max()) * 1.15)
     if len(cs) and pnp[-1] > cs[-1]:
-        a4.annotate(f"pinned ${pnp[-1]:,.0f} > cash ${cs[-1]:,.0f} → free ≈ $0",
+        a4.annotate(f"pinned \\${pnp[-1]:,.0f} > cash \\${cs[-1]:,.0f} → free ≈ \\$0",
                     xy=(ts[-1], cs[-1]), textcoords="offset points", xytext=(-6, 8),
                     ha="right", fontsize=7.5, color="#e65100")
     a4.set_title("Cash view", fontsize=10, loc="left")
     a4.grid(alpha=0.25)
+    a4.legend(loc="upper left", fontsize=7.5, framealpha=0.9)
     a4.xaxis.set_major_formatter(mdates.DateFormatter("%b %d\n%H:%M"))
     a4.xaxis.set_major_locator(mdates.HourLocator(interval=3))
 
-    # Single consolidated legend for the two BOTTOM panels (Cash-out + Cash view), placed
-    # at the figure's top-right (owner request). Per-panel legends removed above.
-    from matplotlib.lines import Line2D
-    from matplotlib.patches import Patch
-    leg = [Line2D([0], [0], color="#8e24aa", lw=2,
-                  label="Cash-out value (sell all at best bid)"),
-           Patch(facecolor="#8e24aa", alpha=0.35,
-                 label="air — mark above cash-out (liquidity discount)"),
-           Patch(facecolor="#4caf50", alpha=0.85, label="Free cash (spendable)"),
-           Patch(facecolor="#ff9800", alpha=0.85, label="Pinned in resting orders")]
-    fig.legend(handles=leg, loc="upper right", bbox_to_anchor=(1.0, 1.0),
-               borderaxespad=0.2, frameon=True, framealpha=0.93,
-               facecolor="white", edgecolor="#cccccc", fontsize=8)
+    # Owner spec 2026-12-15: the consolidated top-right figure legend is REMOVED -
+    # each panel carries its own legend at its TOP-LEFT (a2/a3/a4 .legend calls above).
 
     for sp in ("top", "right"):
         for ax in (a1, a2, a3, a4):
