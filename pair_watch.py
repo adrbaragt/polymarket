@@ -20,7 +20,12 @@ can only act when a cycle notices. This watcher:
     rewards_pilot_state.json on first run; deploy files are the orders
     backstop — any order id present in a deploy file gets merged in, which is
     how fed_topup.py additions propagate even if its state edit misses);
-  * rewards_pilot.py READS this state for its daily report lines only.
+  * rewards_pilot.py READS this state for its daily report lines only;
+  * tiered MANUAL breakers (owner-approved 2026-12-15, "D"): per-block YES-mid
+    thresholds (BREAKER below) alert above the -20 auto-kill — T1 at 0.07
+    (sell half + cancel half the clips), T2 at 0.05 (sell all + cancel all
+    clips). Alert-only: exits are owner actions; one-shot per tier; muted once
+    the inventory is pair-symmetric. Clips themselves are never touched by tiers.
 
     python3 pair_watch.py     # one pass (cron 2-59/5 * * * *)
 """
@@ -43,6 +48,16 @@ SEEDS = [  # (deploy-file, label, default imbalance threshold in shares)
     ("fed_375_pair_deploy.json", "Fed 3.75% 2027", 50.0),
 ]
 KILL_USD = -20.0
+# Tiered MANUAL breakers (owner-approved 2026-12-15, "D"): bound a ladder's
+# naked-side bleed with alerts ABOVE the -20 auto-kill, clips untouched.
+# Alert-only: the exit itself is an owner action (real-money approval rule).
+# Thresholds on the YES top-of-book mid (same source as the MTM math).
+# Recipes keep the ladder share-symmetric: a half exit cancels half the clips,
+# a full exit cancels all of them (clips left behind a flat/short YES book
+# invert the risk into a naked NO tail if a rally fills them).
+BREAKER = {
+    "Fed 3.75% 2027": {"half_px": 0.07, "all_px": 0.05},
+}
 STATUS_INTERVAL = 3600   # seconds between venue order-status reconciliations (hourly)
 S = requests.Session()
 S.headers.update({"User-Agent": "pair-watch/1.0"})
@@ -269,8 +284,30 @@ def main():
                 pass
             if mid is not None:
                 mtm += inv * (mid - cost / inv)
+                b[f"mid_{side}"] = mid
         b["mtm"], b["completed_pairs"] = round(mtm, 2), min(iy, ino)
-        beat.append(f"{label}: Y{iy:.0f}/N{ino:.0f} pairs {min(iy, ino):.0f} mtm {mtm:+.2f}")
+        ymid = b.get("mid_Yes")
+        beat.append(f"{label}: Y{iy:.0f}/N{ino:.0f} pairs {min(iy, ino):.0f} "
+                    f"mtm {mtm:+.2f}" + (f" ymid {ymid:.3f}" if ymid is not None else ""))
+        # tiered manual breakers (owner-approved 2026-12-15 "D"): alert-only,
+        # one-shot per tier, suppressed once the inventory is pair-symmetric
+        # (iy <= ino) — a hedged book has no naked bleed to bound.
+        brk = BREAKER.get(label)
+        if brk and iy > ino and ymid is not None:
+            if ymid <= brk["all_px"] and not b.get("brk_t2"):
+                b["brk_t2"] = True
+                events.append(f"BREAKER-T2 {label}: YES mid {ymid} <= {brk['all_px']}")
+                telegram(f"🔴 {label} breaker T2: YES mid {ymid:.3f} <= {brk['all_px']} "
+                         f"(MTM {mtm:+.2f}). Owner: sell all {iy:.0f} YES sh at bid and "
+                         f"cancel ALL live NO clips — leaving clips behind a flat YES "
+                         f"book inverts the risk into a naked NO tail if a rally fills them.")
+            elif ymid <= brk["half_px"] and not b.get("brk_t1"):
+                b["brk_t1"] = True
+                events.append(f"BREAKER-T1 {label}: YES mid {ymid} <= {brk['half_px']}")
+                telegram(f"🟠 {label} breaker T1: YES mid {ymid:.3f} <= {brk['half_px']} "
+                         f"(MTM {mtm:+.2f}). Owner: sell {iy / 2:.0f} of {iy:.0f} YES sh "
+                         f"at bid and cancel half the live NO clips (stay share-symmetric); "
+                         f"hold the rest. Auto-kill at {b.get('kill_usd', KILL_USD)} still armed.")
         if abs(iy - ino) >= float(b.get("imbalance_sh", 142.0)) and not b.get("imb_alarmed"):
             b["imb_alarmed"] = True
             events.append(f"ALARM {label}: imbalance {iy - ino:+.0f} sh")

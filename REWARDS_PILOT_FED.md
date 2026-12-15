@@ -72,3 +72,24 @@ persists, that's the V2 misroute — fix routing before blaming resolution.
   (quotes invisible/band wrong) → cancel all, shelve as "no signal in this regime".
 - Attribution caveat (known): the rewards API is wallet-wide; this leg's share cannot
   be isolated — verdict uses fills + MTM + total accrual trend.
+
+## 2026-12-15 — tiered manual breakers (owner: "D")
+
+Owner decision after the 8h-move review: KEEP the 0.87 NO clips untouched (they are
+the good side — a fill locks +$2.04/pair; raising them to chase a fill would lock the
+pair at a loss), and bound the naked-YES bleed with two ALERT tiers in `pair_watch.py`
+(`BREAKER` dict) sitting above the −$20 auto-kill:
+
+- **T1, YES mid ≤ 0.07 (MTM ≈ −$10):** sell half the YES inventory at bid, cancel half
+  the live NO clips (stay share-symmetric), hold the rest.
+- **T2, YES mid ≤ 0.05 (MTM ≈ −$14):** sell ALL YES at bid, cancel ALL live NO clips —
+  clips left behind a flat/short YES book invert the risk into a naked −$177 NO tail
+  if a rally fills them.
+
+Mechanics: thresholds on the CLOB top-of-book mid (same source as the MTM math);
+one-shot per tier per block (kill_notified pattern); muted once inventory is
+pair-symmetric (iy ≤ ino — a hedged book has no naked bleed); T1 suppressed if T2
+crosses first (T2's recipe supersedes). Tiers NEVER cancel or rest clips themselves —
+execution is an owner action per the real-money approval rule; the Telegram carries the
+exact recipe. Auto-kill (−$20, cancel clips + freeze + Telegram) unchanged. Beat line
+now carries `ymid` so the tiers are visible in pair_watch.log without decoding state.
