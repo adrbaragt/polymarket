@@ -44,6 +44,7 @@ Two identities govern every decision:
 | R10 | **Crontab is append-only** (after a backup copy): never rewrite or reorder existing lines from a bot. | Auditability of automated execution. |
 | R11 | **Idle is a position.** When cash frees (fill, resolution, redemption), hunt the same day. If nothing qualifies, say so explicitly and park; never force a sub-band trade. | Velocity mandate + anti-forcing. |
 | R12 | **Maker-order ops are FREE — never disqualify a trade on operational friction.** Placing, monitoring, and reconciling maker orders is automated (cron/code); there is no marginal labour cost. Pass / stay idle ONLY for: (a) no candidate that is both safe and +EV, (b) a risk-limit breach (tail, cap, correlation), (c) capital unavailable. Manage operational risk (ledger bugs, missed fills) with *process* — tests, on-chain reconciliation, invariants — never by refusing to trade. A small-but-safe +EV position is worth taking; "~$1 isn't worth the effort" is not a reason. | Owner-ruled 2026-12-13. Refines R11: "idle is a position" applies only when no safe/edge candidate exists or risk/capital blocks deployment — never when a qualifying candidate exists but looks like too much work for too little return. |
+| R13 | **Central-bank decision legs are EVENT RISK, not free carry.** A deciding committee can surprise even when the book prices ≥0.85 "certainty" — unlike a mechanical price print (crypto daily), which cannot. Enter a CB-decision ladder ONLY when the decision is consensus-locked by a fresh official signal (pre-announced decision, explicit guidance, or a fully published decision dataset); otherwise skip, or half-size at most. | Owner-ruled 2026-12-15 after Chile Dec-2026: YES @ 0.870 ("no change"), the Bank of Chile MOVED rates, leg resolved NO → −100% (−$6.54) in ~4 days. See §10. |
 
 ---
 
@@ -88,6 +89,9 @@ A leg enters the candidate set only if **all** gates pass:
    markets, exact-value weather, vote-count buckets, stale sources.
 8. **Payout certainty of the reference:** only clean single-source resolution (central-bank
    decisions, official price prints, Box Office Mojo finals, certified elections).
+   **Single-source ≠ event-free:** central-bank DECISIONS are committee surprises until
+   officially locked (R13) — gate them on a fresh consensus signal or half-size; mechanical
+   prints (crypto dailies, BOJO finals, certified elections) carry no such surprise risk.
 
 ---
 
@@ -95,6 +99,9 @@ A leg enters the candidate set only if **all** gates pass:
 
 ### 5.1 Fast-carry core (the engine)
 Dated near-certainties (crypto bands/dips, central-bank decisions, settled politics).
+- **Central-bank decisions carry event risk (R13):** enter only when consensus-locked by a
+  fresh official signal, else half-size or skip. Measured proof: Chile Dec-2026 (YES @ 0.870
+  → resolved NO, −100%) — a CB ladder is not free carry.
 - Sizing per leg: $50–120; total deployment = spendable − $30 floor.
 - **Correlation map is mandatory before a multi-leg fill:** e.g. BTC-spike NO + BTC-crash NO
   + ETH-rip NO = disjoint tails, OK; three legs that die on the same move = one big bet, NO.
@@ -364,3 +371,18 @@ past incident already covers the failure mode.
   deep; never assume early offsets are representative. (Detail in `polymarket_skill.md` §2.1.)
 - **Lesson:** "zero candidates" from a paginated scan is a filter/ordering suspect *before*
   it is a market fact — check the row distribution (by endDate, by class) before concluding.
+
+### 2026-12-15 — Chile central-bank leg: "near-certain carry" was event risk (−100%)
+- **What happened:** the pilot's Chile leg ("no change to the monetary policy rate at the
+  December meeting", YES @ 0.870, 7.51 sh) resolved **NO** — the Bank of Chile moved rates.
+  Full loss (−$6.54, −100%) over a ~4-day hold; the last live pilot leg to settle.
+- **Root cause:** the fast-carry class listed "central-bank decisions" among near-certainties
+  because the resolution source is clean and single-source — but a CB decision is a *committee
+  surprise* until officially locked, not a mechanical print. The book priced a 13% surprise
+  chance at entry and the surprise happened; nothing in the sleeve's gates distinguished
+  "single-source resolution" from "event-free resolution".
+- **Fix (owner-ruled):** R13 — CB-decision ladders enter only consensus-locked by a fresh
+  official signal (pre-announced decision, explicit guidance, published decision dataset),
+  else skip or half-size. Gate 8 and §5.1 amended accordingly.
+- **Lesson:** mechanical prints (crypto dailies, BOJO, certified elections) cannot surprise;
+  committees can. "Clean source" answers *who* resolves, never *whether* the outcome surprises.
