@@ -61,7 +61,12 @@ QUIET_BLACKLIST = re.compile(
     r"netflix|spotify|billboard|chart|nielsen|streaming|box office|gross|"
     r"leaderboard|arena|best ai|ai model|gpt|gemini|claude|openrouter|market share|"
     r"marathon|peak viewers|viewership|twitch|subathon|mrbeast|streamer|"
-    r"hormuz|google trends|trends|certif|speaker|attend|summit|delay|delayed",   # permanent skip
+    r"hormuz|google trends|trends|certif|speaker|attend|summit|delay|delayed|"   # permanent skip
+    # R13 amendment (owner-ruled 2026-12-16): central-bank/rate DECISION and milestone
+    # markets are event risk — the only scenario where a 0.92 wick bid fills is the
+    # surprise that zeroes the favourite (fill-into-disaster). Chile Dec-2026 proved it.
+    r"central bank|reserve bank|bank of|interest rate|rate cut|rate hike|rate decision|"
+    r"monetary polic|fed\b|fomc|fdv\b|first to hit",
     re.I)                                # + news-wick vectors (a wick there = information)
 CRYPTO_RX = re.compile(r"bitcoin|ethereum|btc|eth |solana|crypto|ornn|gpu|h200|b200|b300|h100", re.I)
 BOXOFFICE_RX = re.compile(r"box office|opening weekend|domestic (release|debut)", re.I)
