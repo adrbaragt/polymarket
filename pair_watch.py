@@ -176,6 +176,8 @@ def load_blocks():
         if not os.path.exists(path):
             continue
         src = json.load(open(path))
+        if src.get("retired"):
+            continue   # owner-retired ladder: never re-seed from a retired deploy file
         if src.get("cid") in have:
             continue
         toks = src.get("tokens")
@@ -196,6 +198,8 @@ def load_blocks():
         if not os.path.exists(path):
             continue
         src = json.load(open(path))
+        if src.get("retired"):
+            continue   # retired deploy file: never merge its order ids back in
         for b in blocks:
             if b.get("cid") != src.get("cid"):
                 continue
