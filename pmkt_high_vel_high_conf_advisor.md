@@ -391,3 +391,26 @@ past incident already covers the failure mode.
   else skip or half-size. Gate 8 and §5.1 amended accordingly.
 - **Lesson:** mechanical prints (crypto dailies, BOJO, certified elections) cannot surprise;
   committees can. "Clean source" answers *who* resolves, never *whether* the outcome surprises.
+
+### 2026-12-19 — Wick sleeve re-armed against owner rulings; FROZEN (gates must be checked at re-arm)
+- **What happened:** the `22 */6` wick cron re-armed four clips ($100) after the owner had
+  cancelled Santa in the Dec-14 cleanup: Santa ×2 (same-event duplicate + owner-dropped class),
+  XRP reach-0.90 NO (vol $1.5k < $2k gate; fav-bid 0.955 < 0.965 floor; crypto melt-up
+  headline-flippable — spot $0.79 needing +13.5% in 47h to flip the truth), Core PCE 0.4%
+  (dead book, $36 vol). The status report's own assessment flagged all four CANCEL.
+- **Root cause:** the cron re-arms from `wick_state.json` legs without re-running the §5.7
+  gates or checking owner cancel-rulings. A sleeve designed to buy panic wicks will happily
+  park bids in dead books and headline-flippable classes if nothing re-verifies at re-arm time.
+- **Fix (owner-ruled 2026-12-19):** cancelled all four (−$100 freed), `frozen: true` + reason
+  written to `wick_state.json` (line 318 of `wick_ladder.py` gates re-arms on the flag), and
+  the freed $100 redeployed to the carry book (Doomsday OW <$400M YES @ 0.953, 3.95%/day).
+- **Lesson:** gates are a *place-time* check, not a *once* check — every re-arm cycle must
+  re-validate volume floors, fav-side bid floors, one-leg-per-event, and the owner's cancel
+  ledger before a clip goes on the book. Dead-book clips earn nothing and XRP-class clips
+  fill only in the disaster they were sized to survive.
+- **Addendum (same day):** the reach-48k straddle leg (217 sh @ 0.23, owner-ordered unwind
+  Dec-16, ladder died Dec-16 21:30 unnoticed) rode the BTC +5.1% spike to 0.545 and was
+  sold into it @ 0.54 per owner ruling → **+$67.27 (+134.6%) realized**. Two lessons:
+  (1) exit-ladder monitors must alert on their own death, not exit silently;
+  (2) selling into a spike on a ruling beats holding a "get me out" position — the +137%
+  mark was the gift, not the lottery.
