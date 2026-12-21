@@ -62,7 +62,7 @@ def tail_of(q):
 # ---------------------------------------------------------------- 1. chart
 os.makedirs(OUT, exist_ok=True)
 png = os.path.join(OUT, "portfolio_4panel.png")
-gpc.build(png)
+n_cap, tot_cur, tot_adj = gpc.build(png)
 
 # ---------------------------------------------------------------- 2. cash
 c, funder = rp.client()
@@ -208,6 +208,65 @@ for x in pos:
                           pct=(pnl / cost * 100) if cost else 0, hrs=hrs, tail=tail_of(q)))
 positions.sort(key=lambda r: r["pct"])
 
+# ---------------------------------------------------------------- 6. realized-vs-marked tracker (sustainability instrument, owner-ruled 2026-12-21)
+TRACK_STATE = os.path.join(OUT, "realized_tracker_state.json")
+TRACK_HIST = os.path.join(OUT, "realized_tracker.csv")
+api = {}
+for x in pos:
+    if float(x.get("current_size") or 0) > 0.5:
+        api[str(x.get("token_id"))] = x
+open_realized = sum(float(x.get("realized_pnl") or 0) for x in api.values())
+open_unrealized = sum(float(x.get("unrealized_pnl") or 0) for x in api.values())
+snapshot = {}
+for tok, x in api.items():
+    snapshot[tok] = dict(q=str(x.get("title") or "")[:44], outcome=str(x.get("outcome") or ""),
+        oi=int(x.get("outcome_index") or 0), sz=float(x.get("current_size") or 0),
+        entry_cost=float(x.get("entry_cost_usdc") or 0), realized=float(x.get("realized_pnl") or 0),
+        cur_val=float(x.get("current_value") or 0), slug=str(x.get("slug") or ""))
+state = None
+if os.path.exists(TRACK_STATE):
+    try:
+        state = json.load(open(TRACK_STATE))
+    except Exception:
+        state = None
+banked_delta = 0.0
+resolved_rows = []
+if state:
+    for tok, s in (state.get("snapshot") or {}).items():
+        if tok in api:
+            continue
+        payout = None
+        note = ""
+        try:
+            d = jget(f"{G}/markets", {"slug": s.get("slug")})
+            d = d[0] if isinstance(d, list) and d else {}
+            if d.get("closed"):
+                prices = [float(p) for p in json.loads(d.get("outcomePrices") or "[]")]
+                win = prices.index(max(prices)) if prices else -1
+                payout = float(s.get("sz") or 0) * (1.0 if win == s.get("oi") else 0.0)
+                note = "resolved"
+            else:
+                payout = float(s.get("cur_val") or 0)
+                note = "sold (mark approx)"
+        except Exception:
+            payout = float(s.get("cur_val") or 0)
+            note = "gone (mark approx)"
+        if payout is not None:
+            delta = (payout - float(s.get("entry_cost") or 0)) - float(s.get("realized") or 0)
+            banked_delta += delta
+            resolved_rows.append((s.get("q", "")[:40], note, payout, delta))
+cum_prev = float((state or {}).get("cumulative_banked") or 0.0)
+cum = cum_prev + banked_delta
+seeded = state is not None
+new_file = not os.path.exists(TRACK_HIST)
+with open(TRACK_HIST, "a") as f:
+    if new_file:
+        f.write("ts_utc,total_marked,open_realized,open_unrealized,banked_delta,cumulative_banked,n_resolved\n")
+    f.write(f"{NOW.strftime('%Y-%m-%dT%H:%M:%SZ')},{tot_cur:.2f},{open_realized:.2f},{open_unrealized:.2f},{banked_delta:.2f},{cum:.2f},{len(resolved_rows)}\n")
+json.dump(dict(seeded_at=(state or {}).get("seeded_at") or NOW.isoformat(),
+               cumulative_banked=cum, snapshot=snapshot),
+          open(TRACK_STATE, "w"), indent=1)
+
 # ---------------------------------------------------------------- write markdown
 L = []
 L.append(f"# Portfolio Status Report — {NOW.strftime('%Y-%m-%d %H:%M UTC')}")
@@ -262,6 +321,38 @@ for r in positions:
     hrs = f"{r['hrs']:.0f}" if r["hrs"] is not None else "n/a"
     L.append(f"| {r['q']} | {r['tail']} | {r['sz']:.1f} | {r['cost']:.2f} | {r['mark']:.3f} | {r['val']:.2f} | {r['pnl']:+.2f} | {r['pct']:+.1f}% | {hrs} |")
 L.append("")
+L.append("## 6. Realized vs marked (sustainability tracker)")
+L.append("")
+if not seeded:
+    L.append(f"_Tracker seeded this run (baseline {NOW.strftime('%Y-%m-%d %H:%M')} UTC). Banked-realized accrues from the next resolved leg._")
+else:
+    L.append(f"_Banked {banked_delta:+,.2f} this run across {len(resolved_rows)} resolved/sold leg(s); cumulative **{cum:+,.2f}** since seeding._")
+L.append("")
+L.append("| | USD |")
+L.append("|---|---|")
+L.append(f"| Open legs — realized (banked in-position) | {open_realized:+,.2f} |")
+L.append(f"| Open legs — unrealized marks | {open_unrealized:+,.2f} |")
+L.append(f"| Banked this run (resolved/sold legs) | {banked_delta:+,.2f} |")
+L.append(f"| **Cumulative banked since seed** | **{cum:+,.2f}** |")
+L.append(f"| Context — total marked book | {tot_cur:,.2f} |")
+L.append("")
+if resolved_rows:
+    for q, note, pay, dl in resolved_rows:
+        L.append(f"- {q} — {note}: payout {pay:,.2f}, banked {dl:+,.2f}")
+    L.append("")
+_hist = open(TRACK_HIST).read().strip().split("\n")
+if len(_hist) > 1:
+    L.append("History (last runs):")
+    L.append("")
+    L.append("| ts | total | open_real | open_unreal | banked_Δ | cum | n_res |")
+    L.append("|---|---|---|---|---|---|---|")
+    for hl in _hist[-9:][1:]:
+        p = hl.split(",")
+        if len(p) >= 7:
+            L.append(f"| {p[0][5:16]} | {float(p[1]):,.0f} | {float(p[2]):+.2f} | {float(p[3]):+.2f} | {float(p[4]):+.2f} | {float(p[5]):+.2f} | {p[6]} |")
+    L.append("")
+L.append("_Wallet-wide (includes other-session positions). Tests the §9 underwriting: banked-realized growth should track marked growth; if marks run ahead of banked dollars, the rate was regime, not edge._")
+L.append("")
 L.append(f"_Generated by status_report.py at {NOW.strftime('%Y-%m-%d %H:%M UTC')}. Read-only on the book._")
 md = os.path.join(OUT, "status_report.md")
 open(md, "w").write("\n".join(L) + "\n")
@@ -269,6 +360,7 @@ print(f"wrote {md}")
 print(f"chart: {png}")
 print(f"cash: raw {raw:,.2f} pinned {pinned:,.2f} unpinned {unpinned:,.2f}")
 print(f"orders: {len(orders)} | hunt passes: {len(passes)} | positions: {len(positions)}")
+print(f"tracker: seeded={seeded} open_realized {open_realized:+.2f} open_unrealized {open_unrealized:+.2f} banked_delta {banked_delta:+.2f} cum {cum:+.2f}")
 
 if "--telegram" in sys.argv:
     digest = (f"📊 Status report {NOW.strftime('%m-%d %H:%M')} UTC: unpinned ${unpinned:,.2f} (pinned ${pinned:,.2f}); "

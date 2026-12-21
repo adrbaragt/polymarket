@@ -45,6 +45,7 @@ Two identities govern every decision:
 | R11 | **Idle is a position.** When cash frees (fill, resolution, redemption), hunt the same day. If nothing qualifies, say so explicitly and park; never force a sub-band trade. | Velocity mandate + anti-forcing. |
 | R12 | **Maker-order ops are FREE — never disqualify a trade on operational friction.** Placing, monitoring, and reconciling maker orders is automated (cron/code); there is no marginal labour cost. Pass / stay idle ONLY for: (a) no candidate that is both safe and +EV, (b) a risk-limit breach (tail, cap, correlation), (c) capital unavailable. Manage operational risk (ledger bugs, missed fills) with *process* — tests, on-chain reconciliation, invariants — never by refusing to trade. A small-but-safe +EV position is worth taking; "~$1 isn't worth the effort" is not a reason. | Owner-ruled 2026-12-13. Refines R11: "idle is a position" applies only when no safe/edge candidate exists or risk/capital blocks deployment — never when a qualifying candidate exists but looks like too much work for too little return. |
 | R13 | **Central-bank decision legs are EVENT RISK, not free carry.** A deciding committee can surprise even when the book prices ≥0.85 "certainty" — unlike a mechanical price print (crypto daily), which cannot. Enter a CB-decision ladder ONLY when the decision is consensus-locked by a fresh official signal (pre-announced decision, explicit guidance, or a fully published decision dataset); otherwise skip, or half-size at most. | Owner-ruled 2026-12-15 after Chile Dec-2026: YES @ 0.870 ("no change"), the Bank of Chile MOVED rates, leg resolved NO → −100% (−$6.54) in ~4 days. See §10. |
+| R14 | **No directional lottery legs in the carry book.** Carry entries are convergence legs only — near-certain side, entry bid 0.93–0.98, mechanical or already-known resolution. Low-probability directional bets (e.g., a reach-YES bought at 0.23) are lottery tickets: they belong only in a sanctioned directional sleeve (§5.3 review gate) or as an owner-ordered standalone bet on a separate ledger — never inside carry, never sized by carry caps, never benchmarked by carry P&L. Near-certain NO-side protection legs (reach-50k NO etc.) remain valid carry under the scenario caps. | Owner-ruled 2026-12-21 after the reach-48k straddle round-trip: its +$67.27 (+135%) spike win was the single largest contributor to a +14.2% week whose honest carry rate was ~+$15–25/day. A lucky fill is evidence of luck or adverse selection — never a benchmark. See §9 baseline + §10. |
 
 ---
 
@@ -298,6 +299,13 @@ loss risk is exactly the tail we are being paid to warehouse, sized so that no s
 scenario can break more than one leg.** The compounding comes from recycle discipline —
 the same dollar farming 40+ premiums a month — not from any single market's answer.
 
+### Performance-honesty baseline (2026-12-21, owner-requested assessment)
+
+- **Measured:** Dec 12–20 (8 days): $1,507.19 → $1,721.59 = +$214.40, avg **+$26.80/day (+1.78%/day)**, one −$7.54 day.
+- **Honest decomposition:** ~$67 lottery rescue (reach-48k straddle, now R14-gated) + ~$125 unbanked convergence marks (~$400 face converging toward $1) + ~$25 realized carry. The sustainable underwriting is **~0.5–1.2%/day gross on deployed capital** — the 1.78% headline was luck-flattered and mark-flattered.
+- **Structural facts to underwrite:** at 0.97 entry one −100% leg erases ~32 wins' worth of carry; clips are $25–125 so tails are capped; the window's regime was calm (BTC 44–47k range, ceasefire holding, no CB surprises) and regimes end; edge availability is stochastic (zero full-gate passes on Sunday nights); zero fees are a snapshot, not a guarantee; 10× scaling starts moving $5k–70k-deep books.
+- **Instrument:** `status_report.py` §6 realized-vs-marked tracker (`out/realized_tracker.csv`) banks settled-leg P&L per run beside open marks. **Re-underwrite after ≥2 weeks: if banked-realized growth tracks marked growth, the edge is real; if marks run ahead without banking, the rate was regime.**
+
 ---
 
 ## 10. Incident & lesson log (operational mistakes — read before repeating a pattern)
@@ -414,3 +422,21 @@ past incident already covers the failure mode.
   (1) exit-ladder monitors must alert on their own death, not exit silently;
   (2) selling into a spike on a ruling beats holding a "get me out" position — the +137%
   mark was the gift, not the lottery.
+
+### 2026-12-21 — Luck set the benchmark: straddle round-trip → R14 + realized-vs-marked tracker
+- **What happened:** the reach-48k YES straddle (217 sh @ 0.23; owner-ordered unwind Dec-16;
+  exit ladder died silently Dec-16 21:30) rode the Dec-19 BTC +5.1% spike to 0.545 and was
+  sold into it per owner ruling → **+$67.27 (+134.6%) realized**. It was the single largest
+  contributor to the +$214.40 eight-day window (+1.78%/day headline). The morning before the
+  spike the same position was −45.7%; without the spike it is −$40 to −$50.
+- **Root cause (of the measurement problem, not the trade):** the window's headline mixed
+  three things — a directional lottery rescue, unbanked convergence marks, and ~$25 of true
+  realized carry. Benchmarked against the lucky number, the strategy looks 2–3× better than
+  it is, and that is how clip sizes creep.
+- **Fix (owner-ruled 2026-12-21):** **R14** — no directional lottery legs in the carry book;
+  standalone directional bets live on a separate ledger. **Realized-vs-marked tracker** added
+  to `status_report.py` (§6): every run banks settled-leg P&L (resolution verified via gamma
+  outcomePrices) beside open marks → `out/realized_tracker.csv` + cumulative state.
+- **Lesson:** a lucky fill is evidence of luck (or adverse selection) — never a benchmark.
+  Carry is measured in **banked dollars**, not marks; the tracker is the instrument that keeps
+  the two honest. Underwriting baseline: ~0.5–1.2%/day gross with fat left tails (§9).
