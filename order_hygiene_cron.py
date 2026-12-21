@@ -204,9 +204,11 @@ def deploy(rows, budget, tag):
             break
         clip = min(100.0, budget)
         t = r["tail"]
-        if tail_cost.get(t, 0.0) + clip > 0.20 * total_val:
-            note(f"[skip {tag}] {r['q'][:44]} — tail cap ({t} would exceed 20%)")
+        room = 0.20 * total_val - tail_cost.get(t, 0.0)
+        if room < MIN_CLIP:
+            note(f"[skip {tag}] {r['q'][:44]} — tail cap ({t} at {tail_cost.get(t,0.0):.0f}, room {room:.0f})")
             continue
+        clip = min(clip, room)  # shrink clip to fit under the scenario cap rather than skipping
         # R2 re-verification at place time
         b = jget(f"{CLOB}/book", {"token_id": r["tok"]}) or {}
         bids = sorted(((float(x["price"]), float(x["size"])) for x in b.get("bids", []) or []), reverse=True)
