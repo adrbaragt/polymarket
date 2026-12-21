@@ -221,6 +221,7 @@ def deploy(rows, budget, tag):
             note(f"[skip {tag}] {r['q'][:44]} — R2 degraded")
             continue
         if any(str(o.get("asset_id")) == str(r["tok"]) for o in c.get_open_orders()):
+            note(f"[skip {tag}] {r['q'][:44]} — already resting")
             continue
         shares = round(clip / bb, 1)
         if DRY:
@@ -245,6 +246,18 @@ if budget_normal >= MIN_CLIP:
     n_normal_cands = len(rows)
     note(f"[hunt normal] {len(rows)} candidates >= {VEL_NORMAL}%/d")
     placed_normal = deploy(rows, budget_normal, "normal")
+    # refresh held-set from the live book so the relaxed hunt can't re-target a market
+    # the normal tier just placed this run (owner-run 2026-12-21: silent-skip bug)
+    held_slugs = set()
+    for x in pos:
+        if float(x.get("current_size") or 0) > 0.5 and x.get("slug"):
+            held_slugs.add(str(x.get("slug")))
+    for o in c.get_open_orders():
+        if o.get("side") == "BUY":
+            d = jget(f"{G}/markets", {"condition_ids": str(o.get("market") or "")})
+            d = d[0] if isinstance(d, list) and d else {}
+            if d.get("slug"):
+                held_slugs.add(str(d.get("slug")))
     if placed_normal and not DRY:
         rp.telegram("🟢 Order-hygiene cron DEPLOY (normal tier >=1%/day): " +
                     "; ".join(f"{q[:34]} {s} sh @ {p} ({v:.2f}%/d)" for q, s, p, v, _ in placed_normal) + ". Maker post-only.")
