@@ -186,8 +186,13 @@ def build(out_path):
     a4.set_title("Cash view", fontsize=10, loc="left")
     a4.grid(alpha=0.25)
     a4.legend(loc="upper left", fontsize=7.5, framealpha=0.9)
-    a4.xaxis.set_major_formatter(mdates.DateFormatter("%b %d\n%H:%M"))
-    a4.xaxis.set_major_locator(mdates.HourLocator(interval=3))
+    # Owner spec 2026-12-21: bottom-panel x labels VERTICAL + LESS DENSE (12h ticks,
+    # single-line format); top three panels hide their x tick labels (sharex convention).
+    a4.xaxis.set_major_formatter(mdates.DateFormatter("%b %d %H:%M"))
+    a4.xaxis.set_major_locator(mdates.HourLocator(interval=12))
+    a4.tick_params(axis="x", rotation=90)
+    for ax in (a1, a2, a3):
+        ax.tick_params(axis="x", labelbottom=False)
 
     # Owner spec 2026-12-15: the consolidated top-right figure legend is REMOVED -
     # each panel carries its own legend at its TOP-LEFT (a2/a3/a4 .legend calls above).
