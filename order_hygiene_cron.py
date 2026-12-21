@@ -242,6 +242,7 @@ budget_normal = unpinned - CUSHION
 placed_normal = []
 if budget_normal >= MIN_CLIP:
     rows = hunt(VEL_NORMAL)
+    n_normal_cands = len(rows)
     note(f"[hunt normal] {len(rows)} candidates >= {VEL_NORMAL}%/d")
     placed_normal = deploy(rows, budget_normal, "normal")
     if placed_normal and not DRY:
@@ -254,15 +255,18 @@ unpinned2 = raw - pin2
 budget = (unpinned2 - RELAX_RESERVE) if unpinned2 > RELAX_RESERVE else 0.0
 if budget >= MIN_CLIP:
     rows = hunt(VEL_RELAXED)
+    n_relaxed_cands = len(rows)
     note(f"[hunt relaxed] {len(rows)} candidates >= {VEL_RELAXED}%/d (free {unpinned2:,.2f} > {RELAX_RESERVE})")
     placed2 = deploy(rows, budget, "relaxed")
     if placed2 and not DRY:
         rp.telegram("🟡 Order-hygiene cron DEPLOY (RELAXED tier >=0.6%/day, excess above $100): " +
                     "; ".join(f"{q[:34]} {s} sh @ {p} ({v:.2f}%/d)" for q, s, p, v, _ in placed2) + ". Maker post-only.")
-if budget_normal < MIN_CLIP and budget < MIN_CLIP:
-    if not DRY:
-        rp.telegram(f"ℹ️ Order-hygiene cron: no cancel-worthy orders; nothing qualifies to deploy "
-                    f"(unpinned {unpinned:,.2f}). Idle is a position (R11).")
+n_placed = len(placed_normal) + (len(placed2) if "placed2" in dir() else 0)
+if not DRY and n_placed == 0 and (budget_normal >= MIN_CLIP or budget >= MIN_CLIP):
+    # R11: deployable cash existed but nothing qualified — say so explicitly and park
+    rp.telegram(f"ℹ️ Order-hygiene cron: nothing qualifies to deploy (unpinned {unpinned:,.2f}; "
+                f"normal hunt {globals().get('n_normal_cands', 0)} cands, relaxed {globals().get('n_relaxed_cands', 0)} cands — "
+                f"gates/tail-caps/R2 blocked). Parked; idle is a position (R11).")
 
 # ---------------------------------------------------------------- 5. monitor sync
 if not DRY:
