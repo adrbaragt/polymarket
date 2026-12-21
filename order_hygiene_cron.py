@@ -1,0 +1,272 @@
+#!/usr/bin/env python3
+"""order_hygiene_cron.py — 3-hourly order-hygiene + redeploy cron (owner-ruled 2026-12-21).
+
+Runs at 00/03/06/09/12/15/18/21 UTC (cron `0 */3 * * *`).
+
+Pipeline per run:
+ 1. CANCEL TEST (my tracked orders only): cancel an open BUY order iff
+      gap >= 2c below best bid  AND  zero sells at-or-below our price in last 20 trades
+      AND  (<=24h to resolution OR best bid >= 0.99).
+ 2. Rebuild tracked set to resting-only.
+ 3. NORMAL hunt: full gates (cost .93-.98, band 1.5-5%, depth, spr<=2c, vol) AND
+    velocity >= 1.0%/day, 12-96h window, R5/R6/weather/churn + CB-R13 exclusions,
+    no stacking on held markets, scenario tail cap 20%.
+    Deploy down to the $30 cushion (min clip $25).
+ 4. If nothing qualifies AND unpinned > $100: RELAXED tier — same gates but velocity
+    floor 0.6%/day; deploy only the excess above $100 (min clip $25).
+ 5. Else: explicit idle notice (R11 — idle is a position).
+ 6. Telegram on every action; restart carry monitor so tracked changes propagate.
+Read-only except cancels/places; never touches other-session orders.
+"""
+import json, sys, os, re, time, datetime, urllib.request, urllib.parse
+sys.path.insert(0, "/home/hermes/.local/lib/python3.12/site-packages")
+import importlib.util
+HERE = os.path.dirname(os.path.abspath(__file__))
+spec = importlib.util.spec_from_file_location("rp", os.path.join(HERE, "rewards_pilot.py"))
+rp = importlib.util.module_from_spec(spec); spec.loader.exec_module(rp)
+from py_clob_client_v2.clob_types import BalanceAllowanceParams, AssetType
+
+UA = {"User-Agent": "Mozilla/5.0"}
+G = "https://gamma-api.polymarket.com"
+CLOB = "https://clob.polymarket.com"
+TRACKED = "/tmp/opencode/tracked_orders.json"
+NOW = datetime.datetime.now(datetime.timezone.utc)
+DRY = "--dry-run" in sys.argv
+CUSHION = 30.0
+RELAX_RESERVE = 100.0
+MIN_CLIP = 25.0
+VEL_NORMAL = 1.0
+VEL_RELAXED = 0.6
+
+def jget(u, p=None):
+    url = u + ("?" + urllib.parse.urlencode(p) if p else "")
+    try:
+        r = urllib.request.Request(url, headers=UA)
+        return json.load(urllib.request.urlopen(r, timeout=40))
+    except Exception:
+        return None
+
+def tail_of(q):
+    ql = q.lower()
+    if "bitcoin" in ql or "btc" in ql: return "BTC"
+    if "ethereum" in ql or " eth " in ql: return "ETH"
+    if "ceasefire" in ql or "israel" in ql or "iran" in ql or "ukraine" in ql: return "GEO"
+    if "ewy" in ql or "etf" in ql or "spx" in ql or "nasdaq" in ql: return "EQUITY"
+    if "box office" in ql or "opening weekend" in ql or "gross" in ql or "rotten" in ql: return "BO"
+    if "ornn" in ql or "rental" in ql or "gpu" in ql: return "GPU"
+    return "OTHER"
+
+SPORTS = re.compile(r"\bvs\.?\b|moneyline|over/under|exact score|scoreline|series score|corner|penalty kick|win the match|to win the|match result|win on \d{4}-|: anytime|spread:|handicap|\bnba\b|\bnfl\b|\bmlb\b|\bnhl\b|premier league|champions league|uefa|fifa|serie a|la liga|bundesliga|world cup|olympic|super bowl|\bfc\b|\bsc\b|\bafc\b|\bcf\b|grand prix|motogp|cricket|draw\?|win\?", re.I)
+R6 = re.compile(r"tweet|mention|phrase|character|instagram|tiktok|youtube|twitch|streamer|subscriber|viewership|netflix|chart|leaderboard|openrouter|market share|speaker|attend|summit|certif|trends|top \d+|no-confidence|ballot|vote count|polling|poll shows|approval|exit poll|earnings|revenue|eps\b|ipo\b|guidance|times during|\d+\+ times|hug\b|truth social|earthquake", re.I)
+WEATHER = re.compile(r"temperature|rainfall|snow|degree|fahrenheit|celsius|forecast|inches of|snowfall|wind speed|hurricane|tornado", re.I)
+CHURN = re.compile(r"up or down|down or up|up or flat|5 ?minute|15 ?minute|one hour|1 hour|next hour|next 5|next 15|next 60|in the next|hourly|daily close", re.I)
+CB = re.compile(r"central bank|reserve bank|bank of|interest rate|rate cut|rate hike|rate decision|monetary polic|fed\b|fomc|fdv\b|first to hit", re.I)
+def excl(q):
+    return bool(SPORTS.search(q) or R6.search(q) or WEATHER.search(q) or CHURN.search(q) or CB.search(q))
+
+c, funder = rp.client()
+log = []
+def note(msg):
+    log.append(msg); print(msg, flush=True)
+
+# ---------------------------------------------------------------- 1. cancel test
+oo = c.get_open_orders()
+tracked = json.load(open(TRACKED)) if os.path.exists(TRACKED) else {}
+open_by_tok = {}
+for o in oo:
+    if o.get("side") == "BUY":
+        open_by_tok[str(o.get("asset_id"))] = o
+cancels = []
+for tok, meta in tracked.items():
+    o = open_by_tok.get(tok)
+    if not o:
+        continue
+    px = float(o["price"]); rem = float(o["original_size"]) - float(o.get("size_matched") or 0)
+    cid = str(o.get("market") or "")
+    d = jget(f"{G}/markets", {"condition_ids": cid}); d = d[0] if isinstance(d, list) and d else {}
+    b = jget(f"{CLOB}/book", {"token_id": tok}) or {}
+    bids = sorted(((float(x["price"]), float(x["size"])) for x in b.get("bids", []) or []), reverse=True)
+    bb = bids[0][0] if bids else None
+    if bb is None:
+        continue
+    gap = bb - px
+    hrs = None
+    try:
+        hrs = (datetime.datetime.fromisoformat(str(d.get("endDate")).replace("Z", "+00:00")) - NOW).total_seconds() / 3600
+    except Exception:
+        pass
+    tr = jget("https://data-api.polymarket.com/v2/trades", {"condition": str(d.get("conditionId") or ""), "limit": 20})
+    rows = tr.get("data") if isinstance(tr, dict) else tr
+    flow = 0
+    if isinstance(rows, list):
+        flow = sum(1 for t in rows if t.get("side") == "SELL" and float(t.get("price") or 0) <= px + 0.002)
+    converged = bb >= 0.99
+    short = hrs is not None and hrs <= 24
+    note(f"[order] {meta.get('label','?')[:44]:44s} px {px} bid {bb} gap {gap*100:.1f}c flow {flow}/20 hrs {hrs if hrs is not None else '?'}")
+    if gap >= 0.02 and flow == 0 and (short or converged):
+        note(f"  -> CANCEL TEST TRIGGERED (gap>=2c, no flow, {'short' if short else 'converged'})")
+        cancels.append((o["id"], tok, meta.get("label", ""), rem * px))
+if cancels and not DRY:
+    c.cancel_orders([x[0] for x in cancels]); time.sleep(2)
+    rp.telegram("🧹 Order-hygiene cron: cancelled " + "; ".join(f"{l[:34]} (${v:.2f})" for _, _, l, v in cancels)
+                + f" — fill probability too low (gap>=2c, zero flow, short/converged). Redeploying the pool.")
+elif cancels:
+    note(f"[dry-run] would cancel {len(cancels)} order(s): " + "; ".join(l[:34] for _, _, l, _ in cancels))
+# rebuild tracked to resting-only
+if not DRY:
+    rest = {str(o.get("asset_id")) for o in c.get_open_orders()}
+    tracked = {k: v for k, v in tracked.items() if k in rest}
+    json.dump(tracked, open(TRACKED, "w"), indent=1)
+
+# ---------------------------------------------------------------- 2. cash state
+raw = int(c.get_balance_allowance(BalanceAllowanceParams(asset_type=AssetType.COLLATERAL))["balance"]) / 1e6
+oo2 = c.get_open_orders()
+pin = sum((float(o["original_size"]) - float(o.get("size_matched") or 0)) * float(o["price"]) for o in oo2 if o.get("side") == "BUY")
+unpinned = raw - pin
+note(f"[cash] raw {raw:,.2f} pinned {pin:,.2f} unpinned {unpinned:,.2f}")
+
+# ---------------------------------------------------------------- 3. scenario tails + held markets
+pos = (jget("https://data-api.polymarket.com/v2/positions", {"user": "0x2213498A03fdff66450fBBD190c01834798868B5", "limit": 200}) or {}).get("data") or []
+tail_cost = {}
+total_val = raw
+held_slugs = set()
+for x in pos:
+    sz = float(x.get("current_size") or 0)
+    if sz <= 0.5:
+        continue
+    t = tail_of(str(x.get("title") or ""))
+    tail_cost[t] = tail_cost.get(t, 0.0) + float(x.get("entry_cost_usdc") or 0)
+    total_val += float(x.get("current_value") or 0)
+    if x.get("slug"):
+        held_slugs.add(str(x.get("slug")))
+for tok, meta in tracked.items():
+    o = open_by_tok.get(tok)
+    if not o:
+        continue
+    cid = str(o.get("market") or "")
+    d = jget(f"{G}/markets", {"condition_ids": cid}); d = d[0] if isinstance(d, list) and d else {}
+    t = tail_of(str(d.get("question") or ""))
+    tail_cost[t] = tail_cost.get(t, 0.0) + (float(o["original_size"]) - float(o.get("size_matched") or 0)) * float(o["price"])
+    if d.get("slug"):
+        held_slugs.add(str(d.get("slug")))
+
+# ---------------------------------------------------------------- 4. hunt
+def hunt(vel_floor):
+    rows = []
+    for off in range(0, 900, 100):
+        pg = jget(f"{G}/markets", {"active": "true", "closed": "false", "limit": 100, "offset": off,
+            "order": "volume24hr", "ascending": "false",
+            "end_date_min": NOW.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "end_date_max": (NOW + datetime.timedelta(days=4)).strftime("%Y-%m-%dT%H:%M:%SZ")})
+        if not pg:
+            break
+        for m in pg:
+            q = str(m.get("question") or "")
+            if excl(q):
+                continue
+            if m.get("slug") in held_slugs:
+                continue
+            try:
+                end = datetime.datetime.fromisoformat(str(m.get("endDate")).replace("Z", "+00:00"))
+                outs = json.loads(m.get("outcomes") or "[]"); toks = json.loads(m.get("clobTokenIds") or "[]")
+            except Exception:
+                continue
+            hrs = (end - NOW).total_seconds() / 3600
+            if hrs < 12 or hrs > 96:
+                continue
+            vol = float(m.get("volume24hr") or 0)
+            ql = q.lower()
+            crypto = bool(re.search(r"bitcoin|ethereum|solana|ripple|dogecoin|xrp|btc|eth\b|sol\b", ql))
+            for out, tok in zip(outs, toks):
+                b = jget(f"{CLOB}/book", {"token_id": tok}) or {}
+                bids = sorted(((float(x["price"]), float(x["size"])) for x in b.get("bids", []) or []), reverse=True)
+                asks = sorted(((float(x["price"]), float(x["size"])) for x in b.get("asks", []) or []))
+                if not bids or not asks:
+                    continue
+                bb, bd = bids[0]; ba = asks[0][0]
+                if not (0.93 <= bb <= 0.98):
+                    continue
+                tot = (1 - bb) / bb * 100; vel = tot / (hrs / 24); spr = ba - bb
+                if vel < vel_floor:
+                    continue
+                if not (1.5 <= tot <= 5.0 and bd >= (40 if crypto else 100) and spr <= 0.02 and vol >= (20000 if crypto else 3000)):
+                    continue
+                rows.append(dict(q=q[:56], slug=m.get("slug"), out=out, tok=tok, bb=bb, bd=bd,
+                                 tot=round(tot, 2), hrs=round(hrs, 1), vel=round(vel, 2), tail=tail_of(q)))
+        time.sleep(0.1)
+    rows.sort(key=lambda r: -r["vel"])
+    return rows
+
+def deploy(rows, budget, tag):
+    placed = []
+    for r in rows:
+        if budget < MIN_CLIP:
+            break
+        clip = min(100.0, budget)
+        t = r["tail"]
+        if tail_cost.get(t, 0.0) + clip > 0.20 * total_val:
+            note(f"[skip {tag}] {r['q'][:44]} — tail cap ({t} would exceed 20%)")
+            continue
+        # R2 re-verification at place time
+        b = jget(f"{CLOB}/book", {"token_id": r["tok"]}) or {}
+        bids = sorted(((float(x["price"]), float(x["size"])) for x in b.get("bids", []) or []), reverse=True)
+        asks = sorted(((float(x["price"]), float(x["size"])) for x in b.get("asks", []) or []))
+        if not bids or not asks:
+            continue
+        bb, bd = bids[0]; ba = asks[0][0]
+        tot = (1 - bb) / bb * 100; spr = ba - bb
+        hrs = r["hrs"]
+        vel = tot / (hrs / 24)
+        if not (0.93 <= bb <= 0.98 and 1.5 <= tot <= 5.0 and spr <= 0.02 and bd >= 40 and vel >= (VEL_NORMAL if tag == "normal" else VEL_RELAXED)):
+            note(f"[skip {tag}] {r['q'][:44]} — R2 degraded")
+            continue
+        if any(str(o.get("asset_id")) == str(r["tok"]) for o in c.get_open_orders()):
+            continue
+        shares = round(clip / bb, 1)
+        if DRY:
+            note(f"[dry-run {tag}] would place {r['q'][:48]} {shares} sh @ {bb} (${clip:.2f}, {vel:.2f}%/d)")
+            placed.append((r["q"], shares, bb, vel, clip)); budget -= clip
+            continue
+        oid = rp.place(c, r["tok"], "BUY", bb, shares)
+        if oid:
+            t2 = json.load(open(TRACKED))
+            t2[str(r["tok"])] = {"label": f"{r['q'][:38]} (${clip:.0f})", "placed_px": bb}
+            json.dump(t2, open(TRACKED, "w"), indent=1)
+            note(f"[{tag}] PLACED {r['q'][:48]} {shares} sh @ {bb} (${clip:.2f}, {vel:.2f}%/d)")
+            placed.append((r["q"], shares, bb, vel, clip))
+            budget -= clip
+        time.sleep(0.5)
+    return placed
+
+budget_normal = unpinned - CUSHION
+placed_normal = []
+if budget_normal >= MIN_CLIP:
+    rows = hunt(VEL_NORMAL)
+    note(f"[hunt normal] {len(rows)} candidates >= {VEL_NORMAL}%/d")
+    placed_normal = deploy(rows, budget_normal, "normal")
+    if placed_normal and not DRY:
+        rp.telegram("🟢 Order-hygiene cron DEPLOY (normal tier >=1%/day): " +
+                    "; ".join(f"{q[:34]} {s} sh @ {p} ({v:.2f}%/d)" for q, s, p, v, _ in placed_normal) + ". Maker post-only.")
+# recompute free cash after normal-tier placements for the relaxed tier
+pin2 = sum((float(o["original_size"]) - float(o.get("size_matched") or 0)) * float(o["price"])
+           for o in c.get_open_orders() if o.get("side") == "BUY")
+unpinned2 = raw - pin2
+budget = (unpinned2 - RELAX_RESERVE) if unpinned2 > RELAX_RESERVE else 0.0
+if budget >= MIN_CLIP:
+    rows = hunt(VEL_RELAXED)
+    note(f"[hunt relaxed] {len(rows)} candidates >= {VEL_RELAXED}%/d (free {unpinned2:,.2f} > {RELAX_RESERVE})")
+    placed2 = deploy(rows, budget, "relaxed")
+    if placed2 and not DRY:
+        rp.telegram("🟡 Order-hygiene cron DEPLOY (RELAXED tier >=0.6%/day, excess above $100): " +
+                    "; ".join(f"{q[:34]} {s} sh @ {p} ({v:.2f}%/d)" for q, s, p, v, _ in placed2) + ". Maker post-only.")
+if budget_normal < MIN_CLIP and budget < MIN_CLIP:
+    if not DRY:
+        rp.telegram(f"ℹ️ Order-hygiene cron: no cancel-worthy orders; nothing qualifies to deploy "
+                    f"(unpinned {unpinned:,.2f}). Idle is a position (R11).")
+
+# ---------------------------------------------------------------- 5. monitor sync
+if not DRY:
+    os.system('pkill -f "[m]onitor_carry.py"')
+    time.sleep(1)
+    os.system(f'cd /tmp/opencode && : > monitor_carry.log && setsid nohup python3 monitor_carry.py > monitor_carry.log 2>&1 < /dev/null &')
+note(f"[done] {'DRY-RUN ' if DRY else ''}{NOW.strftime('%Y-%m-%d %H:%M UTC')}")
