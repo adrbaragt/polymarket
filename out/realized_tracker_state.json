@@ -19,18 +19,8 @@
    "sz": 104.9,
    "entry_cost": 99.9697,
    "realized": 0.0,
-   "cur_val": 104.4279,
+   "cur_val": 104.5853,
    "slug": "will-avengers-doomsday-opening-weekend-box-office-be-less-than-400m-higher-brackets"
-  },
-  "585927660457044809244270555760337211388267610357985080454601508679747371009": {
-   "q": "Will Bitcoin dip to $42,000 December 14-20?",
-   "outcome": "No",
-   "oi": 1,
-   "sz": 102.9,
-   "entry_cost": 100.0163,
-   "realized": 0.0,
-   "cur_val": 102.6427,
-   "slug": "will-bitcoin-dip-to-42k-december-14-20-2026"
   },
   "733417710755877081887711495946757892623306856377716068358033507319759765505": {
    "q": "Will the price of Ethereum be above $1,700 o",
@@ -39,8 +29,18 @@
    "sz": 103.4,
    "entry_cost": 99.9878,
    "realized": 0.0,
-   "cur_val": 101.5905,
+   "cur_val": 102.883,
    "slug": "ethereum-above-1700-on-december-21-2026"
+  },
+  "585927660457044809244270555760337211388267610357985080454601508679747371009": {
+   "q": "Will Bitcoin dip to $42,000 December 14-20?",
+   "outcome": "No",
+   "oi": 1,
+   "sz": 102.9,
+   "entry_cost": 100.0163,
+   "realized": 0.0,
+   "cur_val": 102.8485,
+   "slug": "will-bitcoin-dip-to-42k-december-14-20-2026"
   },
   "503237048633156457489754210572043352597214610701316509266902087674619756544": {
    "q": "Will the price of Bitcoin be above $42,000 o",
@@ -49,7 +49,7 @@
    "sz": 102.0999,
    "entry_cost": 99.9558,
    "realized": 0.0,
-   "cur_val": 100.2621,
+   "cur_val": 101.2321,
    "slug": "bitcoin-above-42k-on-december-21-2026"
   },
   "33676235249742435565729532483122262800369378774892710387888607855248244773045": {
@@ -69,7 +69,7 @@
    "sz": 84.6,
    "entry_cost": 81.9774,
    "realized": 0.0,
-   "cur_val": 84.3885,
+   "cur_val": 84.5577,
    "slug": "will-ethereum-dip-to-1300-december-14-20-2026"
   },
   "37629204502994233688604790220137768909876226265215796229707495964145220646402": {
@@ -79,7 +79,7 @@
    "sz": 81.9,
    "entry_cost": 80.0163,
    "realized": 0.0,
-   "cur_val": 79.1973,
+   "cur_val": 81.3676,
    "slug": "will-avengers-doomsday-score-at-least-40-on-the-rotten-tomatoes-tomatometer"
   },
   "897205557763457495030176084594727556311235674894548491928867538339125788673": {
@@ -89,7 +89,7 @@
    "sz": 76.2,
    "entry_cost": 73.914,
    "realized": 0.0,
-   "cur_val": 76.0476,
+   "cur_val": 76.1619,
    "slug": "will-bitcoin-reach-52k-december-14-20-2026"
   },
   "28161183422242370392388296744035422249088647252796713903067039294971789722479": {
@@ -99,7 +99,7 @@
    "sz": 70.0,
    "entry_cost": 67.06,
    "realized": 0.0,
-   "cur_val": 69.51,
+   "cur_val": 69.475,
    "slug": "will-spider-man-brand-new-day-be-the-top-grossing-movie-of-2026"
   },
   "958614301233754260083523841151889077279735369203089369219570400127036162305": {
@@ -119,18 +119,8 @@
    "sz": 51.1,
    "entry_cost": 49.9758,
    "realized": 0.0,
-   "cur_val": 49.9758,
+   "cur_val": 50.0013,
    "slug": "b300-average-rental-price-in-january-2027-above-14pt50"
-  },
-  "23556429317429021692175226714041757812438092709195093999386854296551945919152": {
-   "q": "Will 2026 be the hottest year on record?",
-   "outcome": "Yes",
-   "oi": 0,
-   "sz": 51.0,
-   "entry_cost": 49.98,
-   "realized": 0.0,
-   "cur_val": 49.6995,
-   "slug": "will-2026-be-the-hottest-year-on-record"
   },
   "80212808856025516487177433186212288973440478072622622829095826482767838645998": {
    "q": "US x Iran effective ceasefire continues thro",
@@ -139,7 +129,7 @@
    "sz": 50.0,
    "entry_cost": 42.0,
    "realized": 0.0,
-   "cur_val": 49.675,
+   "cur_val": 49.775,
    "slug": "us-x-iran-effective-ceasefire-continues-through-december-18-20261130"
   },
   "38427187039087275831933800466434320467406541286363861727350171951133298863067": {
@@ -149,8 +139,18 @@
    "sz": 50.9999,
    "entry_cost": 50.0309,
    "realized": 0.0,
-   "cur_val": 49.6739,
+   "cur_val": 49.4699,
    "slug": "will-2026-be-the-second-hottest-year-on-record"
+  },
+  "23556429317429021692175226714041757812438092709195093999386854296551945919152": {
+   "q": "Will 2026 be the hottest year on record?",
+   "outcome": "Yes",
+   "oi": 0,
+   "sz": 51.0,
+   "entry_cost": 49.98,
+   "realized": 0.0,
+   "cur_val": 49.368,
+   "slug": "will-2026-be-the-hottest-year-on-record"
   },
   "1350003706330785877577542588107538106107651142358788956744029316590518403073": {
    "q": "Will Dario Amodei be TIME's CEO of the Year ",
@@ -159,7 +159,7 @@
    "sz": 50.8,
    "entry_cost": 49.9872,
    "realized": 0.0,
-   "cur_val": 49.5554,
+   "cur_val": 49.3014,
    "slug": "will-dario-amodei-be-times-ceo-of-the-year-for-2026"
   },
   "571336010363349274662254009244080960934694182098402144227464984464730357761": {
@@ -169,7 +169,7 @@
    "sz": 46.8999,
    "entry_cost": 44.9771,
    "realized": 0.0,
-   "cur_val": 46.7123,
+   "cur_val": 46.8765,
    "slug": "will-ethereum-dip-to-1400-december-14-20-2026-from-december-17"
   },
   "85080211321047507539814043799857659392443220176717609635556878375570715773034": {
@@ -199,7 +199,7 @@
    "sz": 30.0,
    "entry_cost": 27.9,
    "realized": 0.0,
-   "cur_val": 28.35,
+   "cur_val": 28.71,
    "slug": "israel-x-iran-ceasefire-continues-through-december-28"
   },
   "715594332727170912253998688028159452265148000279053694530252582812244770816": {
@@ -219,7 +219,7 @@
    "sz": 25.0,
    "entry_cost": 20.75,
    "realized": 0.0,
-   "cur_val": 24.8375,
+   "cur_val": 24.8625,
    "slug": "b200-average-rental-price-in-december-2026-above-9pt20"
   },
   "609631955523528523949291626693143540748285467565607428129607820571645575169": {
@@ -229,7 +229,7 @@
    "sz": 24.7999,
    "entry_cost": 23.9567,
    "realized": 0.0,
-   "cur_val": 24.7627,
+   "cur_val": 24.7875,
    "slug": "will-bitcoin-dip-to-36k-december-14-20-2026"
   },
   "27989810646883469309034596329383703867495570636031665838711077618324822463432": {
@@ -239,7 +239,7 @@
    "sz": 29.992,
    "entry_cost": 8.3977,
    "realized": 0.0,
-   "cur_val": 22.644,
+   "cur_val": 24.2935,
    "slug": "h200-average-rental-price-in-december-2026-above-5pt75"
   },
   "11811984771971514673463891421879099148744997229478591759513145474152683626233": {
@@ -249,7 +249,7 @@
    "sz": 20.0,
    "entry_cost": 18.6,
    "realized": 0.0,
-   "cur_val": 19.74,
+   "cur_val": 19.67,
    "slug": "b200-average-rental-price-in-december-2026-above-8pt00"
   },
   "87570027626982324300430248198774127929921052557564574417688302930549908152080": {
@@ -259,7 +259,7 @@
    "sz": 30.0,
    "entry_cost": 3.9,
    "realized": 0.0,
-   "cur_val": 7.38,
+   "cur_val": 9.915,
    "slug": "h200-average-rental-price-in-december-2026-above-5pt50"
   },
   "70503190433484334149968507013440143727025284387305298117131738088465654100756": {
