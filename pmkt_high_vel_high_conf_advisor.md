@@ -268,14 +268,13 @@ list silently drops whole fills. Reconcile against (a) `get_order(id)` (still re
 - **Bounded self-judging pilots** (§5.5): when a new family gets a "maybe", it gets hard
   caps, kill rules, a fixed end-date, a daily report, and a verdict line that can only be
   KEEP-capped or RETIRE — never "extend because it's early".
-- **Order-hygiene cron (owner-ruled 2026-12-21, `1 */3 * * *` — `order_hygiene_cron.py`):**
+- **Order-hygiene cron (owner-ruled 2026-12-21, `10 */3 * * *` — `order_hygiene_cron.py`; owner moved :01→:10 same day):**
   every 3h: (1) CANCEL any tracked order meeting the composite "totally unlikely to fill"
   test — gap ≥ 2¢ below best bid AND zero sells at-or-below our price in the last 20 trades
   AND (≤24h to resolution OR bid ≥ 0.99 converged); (2) redeploy unpinned: normal tier
   ≥1%/day full gates down to the $30 cushion; if free cash still > $100, a RELAXED tier at
   ≥0.6%/day deploys the excess above $100; (3) else an explicit idle notice (R11).
   Scope is MY tracked orders only — the other session's clips stay untouched absent a ruling.
-  Staggered to :01 to dodge the documented concurrent-auth-key race with carry_advisor (8, 16).
 
 ---
 
