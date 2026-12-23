@@ -1,6 +1,6 @@
 {
  "seeded_at": "2026-12-21T01:38:16.162974+00:00",
- "cumulative_banked": 23.688399999999998,
+ "cumulative_banked": 28.4089,
  "snapshot": {
   "19436667452351897669739565884931351453429893965166224489399167885678976570550": {
    "q": "Will Christopher Luxon be the next Prime Min",
@@ -9,18 +9,18 @@
    "sz": 147.2942,
    "entry_cost": 113.4276,
    "realized": 21.5167,
-   "cur_val": 128.8825,
+   "cur_val": 137.7201,
    "slug": "will-christopher-luxon-be-the-next-prime-minister-of-new-zealand-after-the-2026-elections-718"
   },
-  "1336790321650000617095067980169748016963345837300421385207005774020662525952": {
-   "q": "Will \"Avengers: Doomsday\" Opening Weekend Bo",
-   "outcome": "Yes",
-   "oi": 0,
-   "sz": 104.9,
-   "entry_cost": 99.9697,
+  "671000041882152725210457137146668306275826568062025121957902053332909817857": {
+   "q": "Will the price of Bitcoin be above $50,000 o",
+   "outcome": "No",
+   "oi": 1,
+   "sz": 103.3,
+   "entry_cost": 99.9944,
    "realized": 0.0,
-   "cur_val": 104.6902,
-   "slug": "will-avengers-doomsday-opening-weekend-box-office-be-less-than-400m-higher-brackets"
+   "cur_val": 103.145,
+   "slug": "bitcoin-above-50k-on-december-23-2026"
   },
   "101011066307164760865731557803568499289627534350358744938210418201370293000655": {
    "q": "Israel x Iran ceasefire continues through De",
@@ -29,8 +29,28 @@
    "sz": 102.6999,
    "entry_cost": 100.0297,
    "realized": 0.0,
-   "cur_val": 101.1081,
+   "cur_val": 102.3405,
    "slug": "israel-x-iran-ceasefire-continues-through-december-23"
+  },
+  "756800823439892625936045084233622570724232421379506256173070383391348621312": {
+   "q": "Will the price of Bitcoin be above $44,000 o",
+   "outcome": "Yes",
+   "oi": 0,
+   "sz": 102.8,
+   "entry_cost": 100.0244,
+   "realized": 0.0,
+   "cur_val": 101.9262,
+   "slug": "bitcoin-above-44k-on-december-23-2026"
+  },
+  "926554494173687294185288049103036396722017640747635733533133659746143831297": {
+   "q": "Will the price of Bitcoin be between $42,000",
+   "outcome": "No",
+   "oi": 1,
+   "sz": 97.8,
+   "entry_cost": 94.9638,
+   "realized": 0.0,
+   "cur_val": 97.5555,
+   "slug": "will-the-price-of-bitcoin-be-between-42000-44000-on-december-23-2026"
   },
   "33676235249742435565729532483122262800369378774892710387888607855248244773045": {
    "q": "US-Iran Final Nuclear Deal by December 31, 2",
@@ -39,7 +59,7 @@
    "sz": 96.8085,
    "entry_cost": 90.9999,
    "realized": 0.0,
-   "cur_val": 96.0824,
+   "cur_val": 96.3728,
    "slug": "us-iran-final-nuclear-deal-by-december-31-2026-191"
   },
   "61566844731819683208466968930436633401502574830301062705111003458240892864348": {
@@ -49,7 +69,7 @@
    "sz": 97.6,
    "entry_cost": 95.3552,
    "realized": 0.0,
-   "cur_val": 94.672,
+   "cur_val": 95.5992,
    "slug": "israel-x-iran-ceasefire-continues-through-december-25"
   },
   "28161183422242370392388296744035422249088647252796713903067039294971789722479": {
@@ -59,48 +79,8 @@
    "sz": 70.0,
    "entry_cost": 67.06,
    "realized": 0.0,
-   "cur_val": 69.615,
+   "cur_val": 69.405,
    "slug": "will-spider-man-brand-new-day-be-the-top-grossing-movie-of-2026"
-  },
-  "958614301233754260083523841151889077279735369203089369219570400127036162305": {
-   "q": "Will Alphabet be the largest company by mark",
-   "outcome": "No",
-   "oi": 1,
-   "sz": 51.2,
-   "entry_cost": 50.0224,
-   "realized": 0.0,
-   "cur_val": 50.3296,
-   "slug": "will-alphabet-be-the-largest-company-in-the-world-by-market-cap-on-january-31-2027"
-  },
-  "1350003706330785877577542588107538106107651142358788956744029316590518403073": {
-   "q": "Will Dario Amodei be TIME's CEO of the Year ",
-   "outcome": "No",
-   "oi": 1,
-   "sz": 50.8,
-   "entry_cost": 49.9872,
-   "realized": 0.0,
-   "cur_val": 50.292,
-   "slug": "will-dario-amodei-be-times-ceo-of-the-year-for-2026"
-  },
-  "37129878715192463183546746170683104464744352949491049234166691141267215914994": {
-   "q": "Will the average Ornn B300 rental price in J",
-   "outcome": "No",
-   "oi": 1,
-   "sz": 51.1,
-   "entry_cost": 49.9758,
-   "realized": 0.0,
-   "cur_val": 50.0524,
-   "slug": "b300-average-rental-price-in-january-2027-above-14pt50"
-  },
-  "38427187039087275831933800466434320467406541286363861727350171951133298863067": {
-   "q": "Will 2026 be the second-hottest year on reco",
-   "outcome": "No",
-   "oi": 1,
-   "sz": 50.9999,
-   "entry_cost": 50.0309,
-   "realized": 0.0,
-   "cur_val": 50.0054,
-   "slug": "will-2026-be-the-second-hottest-year-on-record"
   },
   "23556429317429021692175226714041757812438092709195093999386854296551945919152": {
    "q": "Will 2026 be the hottest year on record?",
@@ -109,18 +89,58 @@
    "sz": 51.0,
    "entry_cost": 49.98,
    "realized": 0.0,
-   "cur_val": 49.98,
+   "cur_val": 50.5155,
    "slug": "will-2026-be-the-hottest-year-on-record"
   },
-  "43510765934920503028861528143483820528662145687889402950843586150439432152956": {
-   "q": "Will the average Ornn B200 rental price in F",
-   "outcome": "Yes",
-   "oi": 0,
-   "sz": 51.0,
-   "entry_cost": 49.98,
+  "38427187039087275831933800466434320467406541286363861727350171951133298863067": {
+   "q": "Will 2026 be the second-hottest year on reco",
+   "outcome": "No",
+   "oi": 1,
+   "sz": 50.9999,
+   "entry_cost": 50.0309,
    "realized": 0.0,
-   "cur_val": 49.215,
-   "slug": "b200-average-rental-price-in-february-2027-above-5pt50"
+   "cur_val": 50.4389,
+   "slug": "will-2026-be-the-second-hottest-year-on-record"
+  },
+  "37129878715192463183546746170683104464744352949491049234166691141267215914994": {
+   "q": "Will the average Ornn B300 rental price in J",
+   "outcome": "No",
+   "oi": 1,
+   "sz": 51.1,
+   "entry_cost": 49.9758,
+   "realized": 0.0,
+   "cur_val": 50.3335,
+   "slug": "b300-average-rental-price-in-january-2027-above-14pt50"
+  },
+  "1350003706330785877577542588107538106107651142358788956744029316590518403073": {
+   "q": "Will Dario Amodei be TIME's CEO of the Year ",
+   "outcome": "No",
+   "oi": 1,
+   "sz": 50.8,
+   "entry_cost": 49.9872,
+   "realized": 0.0,
+   "cur_val": 50.3174,
+   "slug": "will-dario-amodei-be-times-ceo-of-the-year-for-2026"
+  },
+  "958614301233754260083523841151889077279735369203089369219570400127036162305": {
+   "q": "Will Alphabet be the largest company by mark",
+   "outcome": "No",
+   "oi": 1,
+   "sz": 51.2,
+   "entry_cost": 50.0224,
+   "realized": 0.0,
+   "cur_val": 50.2528,
+   "slug": "will-alphabet-be-the-largest-company-in-the-world-by-market-cap-on-january-31-2027"
+  },
+  "855485869834450270997506433180071265669237886866130364268065904263746813953": {
+   "q": "Will Bitcoin dip to $43,000 on December 23?",
+   "outcome": "No",
+   "oi": 1,
+   "sz": 51.3,
+   "entry_cost": 50.0175,
+   "realized": 0.0,
+   "cur_val": 49.8379,
+   "slug": "will-bitcoin-dip-to-43k-on-december-23-2026"
   },
   "35577710157528567438999211199322680985208957820247308592744608171002598742725": {
    "q": "Will the average Ornn H100 rental price in J",
@@ -129,8 +149,28 @@
    "sz": 51.0,
    "entry_cost": 49.98,
    "realized": 0.0,
-   "cur_val": 49.1895,
+   "cur_val": 49.725,
    "slug": "h100-average-rental-price-in-january-2027-above-3pt70"
+  },
+  "43510765934920503028861528143483820528662145687889402950843586150439432152956": {
+   "q": "Will the average Ornn B200 rental price in F",
+   "outcome": "Yes",
+   "oi": 0,
+   "sz": 51.0,
+   "entry_cost": 49.98,
+   "realized": 0.0,
+   "cur_val": 48.4245,
+   "slug": "b200-average-rental-price-in-february-2027-above-5pt50"
+  },
+  "654024461527337900785921324000454248771702510893850881388485404721776951297": {
+   "q": "Will the price of Bitcoin be above $52,000 o",
+   "outcome": "No",
+   "oi": 1,
+   "sz": 47.2,
+   "entry_cost": 44.9816,
+   "realized": 0.0,
+   "cur_val": 46.7752,
+   "slug": "bitcoin-above-52k-on-december-24-2026"
   },
   "85080211321047507539814043799857659392443220176717609635556878375570715773034": {
    "q": "Will the average Ornn B300 rental price in J",
@@ -139,7 +179,7 @@
    "sz": 46.0,
    "entry_cost": 44.988,
    "realized": 0.0,
-   "cur_val": 45.011,
+   "cur_val": 45.287,
    "slug": "b300-average-rental-price-in-january-2027-above-15pt00"
   },
   "112892239598128139099821968815818842508045174179855884698186017843277875260289": {
@@ -149,7 +189,7 @@
    "sz": 41.0,
    "entry_cost": 40.344,
    "realized": 0.0,
-   "cur_val": 40.4465,
+   "cur_val": 40.385,
    "slug": "b200-average-rental-price-in-january-2027-above-11pt00"
   },
   "104736107446973680379869810611550788533753875774400132114626631079726083611500": {
@@ -159,7 +199,7 @@
    "sz": 37.2,
    "entry_cost": 34.968,
    "realized": 0.0,
-   "cur_val": 36.6978,
+   "cur_val": 36.5304,
    "slug": "us-x-iran-effective-ceasefire-continues-through-december-22-20261130"
   },
   "10692678541556664208626045903196366532721240569792869134483048218329347578282": {
@@ -169,7 +209,7 @@
    "sz": 30.0,
    "entry_cost": 27.9,
    "realized": 0.0,
-   "cur_val": 28.485,
+   "cur_val": 28.545,
    "slug": "israel-x-iran-ceasefire-continues-through-december-28"
   },
   "27989810646883469309034596329383703867495570636031665838711077618324822463432": {
@@ -179,7 +219,7 @@
    "sz": 29.992,
    "entry_cost": 8.3977,
    "realized": 0.0,
-   "cur_val": 27.7576,
+   "cur_val": 27.6676,
    "slug": "h200-average-rental-price-in-december-2026-above-5pt75"
   },
   "715594332727170912253998688028159452265148000279053694530252582812244770816": {
@@ -199,7 +239,7 @@
    "sz": 26.9673,
    "entry_cost": 26.4549,
    "realized": 0.0,
-   "cur_val": 26.6302,
+   "cur_val": 26.819,
    "slug": "will-jensen-huang-be-times-ceo-of-the-year-for-2026"
   },
   "98119907906121714844521732914880982978736870732657293701760101105769708662080": {
@@ -209,7 +249,7 @@
    "sz": 25.0,
    "entry_cost": 20.75,
    "realized": 0.0,
-   "cur_val": 24.875,
+   "cur_val": 24.8875,
    "slug": "b200-average-rental-price-in-december-2026-above-9pt20"
   },
   "11811984771971514673463891421879099148744997229478591759513145474152683626233": {
@@ -219,7 +259,7 @@
    "sz": 20.0,
    "entry_cost": 18.6,
    "realized": 0.0,
-   "cur_val": 19.86,
+   "cur_val": 19.89,
    "slug": "b200-average-rental-price-in-december-2026-above-8pt00"
   },
   "87570027626982324300430248198774127929921052557564574417688302930549908152080": {
@@ -229,7 +269,7 @@
    "sz": 30.0,
    "entry_cost": 3.9,
    "realized": 0.0,
-   "cur_val": 12.27,
+   "cur_val": 9.9,
    "slug": "h200-average-rental-price-in-december-2026-above-5pt50"
   },
   "70503190433484334149968507013440143727025284387305298117131738088465654100756": {
@@ -249,7 +289,7 @@
    "sz": 1.58,
    "entry_cost": 1.3272,
    "realized": 0.0,
-   "cur_val": 1.3351,
+   "cur_val": 1.3588,
    "slug": "will-bola-tinubu-win-the-2027-nigerian-presidential-election-20260602163030949"
   },
   "59838187604630858881155075817872624906327195683542989651675245327626774337939": {
