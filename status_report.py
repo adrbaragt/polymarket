@@ -28,7 +28,7 @@ FUNDER = "0x2213498A03fdff66450fBBD190c01834798868B5"
 NOW = datetime.datetime.now(datetime.timezone.utc)
 G = "https://gamma-api.polymarket.com"
 CLOB = "https://clob.polymarket.com"
-FLOOR = 30.0
+FLOOR = 10.0
 
 def jget(u, p=None, tries=2):
     url = u + ("?" + urllib.parse.urlencode(p) if p else "")

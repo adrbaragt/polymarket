@@ -32,9 +32,9 @@ Two identities govern every decision:
 
 | # | Rule | Why |
 |---|------|-----|
-| R1 | **Maker / post-only orders only.** Never place a marketable order. Zero fees is the business model. | Fee-enabled markets charge takers `0.10 · p · (1−p)` per share (fee_rate_bps=1000): 0.3¢ on a 0.97 favorite, 2.5¢ at 0.50 — that is 10–80% of a typical carry edge. |
+| R1 | **Maker / post-only by default; taker allowed when it beats the limit path.** A market order may be placed only when the expected daily return net of the taker fee (`0.10 · p · (1−p)`) plus the crossed spread exceeds what the limit-order alternative would earn (e.g. waiting costs more in spread or lost velocity than the fee, or the leg converges faster than the quote moves). Maker remains the default; every taker fill is logged with the comparison that justified it. | Zero fees is the business model; fee-enabled markets charge takers `0.10 · p · (1−p)` per share (0.3¢ at a 0.97 favorite, 2.5¢ at 0.50 — 10–80% of a typical carry edge). Amended 2026-12-23 (owner): taker fees accepted where the daily return beats the limit path. |
 | R2 | **No blind chasing — but a moved price may be chased if it still justifies the trade.** The decision is always anchored to the *live* quote, not the quote that started the hunt: re-evaluate all §4 gates at the new price and proceed only if the leg still passes every gate (return band, cost ceiling, spread, depth, horizon). If the move took it out of band, it is skipped. Distinguish the *kind* of move: carry decay / queue luck = chaseable within the band; a repricing on **new information** (news, estimates, status changes) = stand down even if nominally in band, because the thesis, not just the price, has changed. | Fill-at-worse is adverse selection when the move is informed; it is merely paying fair carry when the move is mechanical. The band, not ego about the original entry, decides. |
-| R3 | **Keep ≥ $30 uncommitted** at all times (raw USDC − value of resting BUY orders). | Operational reserve. |
+| R3 | **Keep ≥ $10 uncommitted** at all times (raw USDC − value of resting BUY orders). | Operational reserve. Amended 2026-12-23 (owner): floor reduced $30 → $10. |
 | R4 | **No single binary > ~20% of equity**; when trimming, do it with resting maker SELLS on a ladder — never hit the bid. | Concentration + exits should earn, not donate, the spread. |
 | R5 | **No sports. Ever.** Owner rule; corroborated by measurement (Dec-2026 study: no calibration gap survives the cost ledger at n=95; wide books, 1000 bps taker fees, in-play adverse selection). | Too volatile, costs > edge. |
 | R6 | **No dispute-magnet markets:** phrase/mention/tweet-count markets, exact-value weather buckets ("temperature in DC at noon"), vote/ballot-count buckets, stale-source markets (data lags or contradicts the premise). | UMA discretion = tail risk no premium compensates. |
@@ -103,7 +103,7 @@ Dated near-certainties (crypto bands/dips, central-bank decisions, settled polit
 - **Central-bank decisions carry event risk (R13):** enter only when consensus-locked by a
   fresh official signal, else half-size or skip. Measured proof: Chile Dec-2026 (YES @ 0.870
   → resolved NO, −100%) — a CB ladder is not free carry.
-- Sizing per leg: $50–120; total deployment = spendable − $30 floor.
+- Sizing per leg: $50–120; total deployment = spendable − $10 floor.
 - **Correlation map is mandatory before a multi-leg fill:** e.g. BTC-spike NO + BTC-crash NO
   + ETH-rip NO = disjoint tails, OK; three legs that die on the same move = one big bet, NO.
 - Bands resolve at fixed hours (crypto dailies 17:00 UTC, weekly dips Mon 05:00 UTC):
@@ -152,7 +152,7 @@ The only sanctioned two-sided quoting on the book, and it is a **pilot, not a bu
   within `rewardsMaxSpread` of the mid (note: that field is in **cents**). Question the
   pilot answers with money: do rewards exceed the adverse selection two-sided quoting buys?
 - **Caps:** total footprint ≤ **$150** (inventory + resting quotes), per-market ≤ **$50**,
-  ≤ 3 markets; the $30 floor (R3) is re-checked every run, including same-run placements.
+  ≤ 3 markets; the $10 floor (R3) is re-checked every run, including same-run placements.
 - **Market eligibility — quiet dated only:** non-sports, mid 0.70–0.90 with the
   pilot token as the **favorite** (owner-ruled 2026-12-13 post-kill; was 0.10–0.90),
   24h–14d to end,
@@ -259,7 +259,7 @@ list silently drops whole fills. Reconcile against (a) `get_order(id)` (still re
 - **One-shot armed deployers** (the standard execution primitive): state file (JSON,
   idempotent, records deployed legs + skips), re-scan and re-quote live at trigger time,
   **skip-not-chase** if a leg repriced out of band, hard caps from the trigger's mandate
-  (per-film/per-sleeve caps, $30 floor), Telegram ping on every action, self-expiry date,
+  (per-film/per-sleeve caps, $10 floor), Telegram ping on every action, self-expiry date,
   silent while merely waiting. Cron ~every 20–30 min until terminal.
 - **Watchers:** hourly fill/kill watcher pings fills/cancels of resting orders;
   price-trigger alerts with once-per-print-date semantics for external series (Ornn).
@@ -272,7 +272,7 @@ list silently drops whole fills. Reconcile against (a) `get_order(id)` (still re
   every 3h: (1) CANCEL any tracked order meeting the composite "totally unlikely to fill"
   test — gap ≥ 2¢ below best bid AND zero sells at-or-below our price in the last 20 trades
   AND (≤24h to resolution OR bid ≥ 0.99 converged); (2) redeploy unpinned: normal tier
-  ≥1%/day full gates down to the $30 cushion; if free cash still > $100, a RELAXED tier at
+  ≥1%/day full gates down to the $10 cushion; if free cash still > $100, a RELAXED tier at
   ≥0.6%/day deploys the excess above $100; (3) else an explicit idle notice (R11).
   Scope is MY tracked orders only — the other session's clips stay untouched absent a ruling.
 
