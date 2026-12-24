@@ -2,21 +2,21 @@
 """Render the standard 4-panel portfolio chart from portfolio_hourly.csv.
 
 Panels top->bottom:
-  1. Portfolio total (cash + positions at mark) — dark line + indigo fill.
+  1. Portfolio total (cash + positions at mark) MERGED WITH cash-out value
+     (OWNER SPEC 2026-12-24): dark total line + purple cash-out line on one axis,
+     the shaded gap between them is the "air" (liquidity discount), air amount
+     annotated at the last point. cash-out = total − air, plotted only where air
+     is logged (since 2026-12-14 06:10 UTC; no fabricated history).
   2. Certainty-adjusted book — positions above a threshold valued at $1/sh
-     (resolve-to-certainty). OWNER SPEC 2026-12-15: show the threshold FAMILY —
-     the current 97% line (full history, total_adjusted_usdc) plus similar lines
-     at 95%, 90% and 75%, computed per capture from portfolio_positions.csv as
-         adjusted_θ(t) = cash(t) + Σ[ size if mark_px > θ else mark_val ]
-     plotted ONLY where per-position captures exist (since 2026-12-14 06:05 UTC;
-     no fabricated history — same doctrine as the air panel). The computed 97%
-     series is consistency-checked against the logged total_adjusted_usdc.
-  3. Cash-out value = total minus air — what you would REALISE selling everything
-     at the best bid right now. The shaded gap between the mark total and the
-     cash-out line is the "air": the liquidity discount, largest when you are on
-     the wrong side of a wide-spread / gapped book. air is logged only since
-     2026-12-14 06:10 UTC, so this panel plots where air is real and stays blank
-     before that (no fabricated history).
+     (resolve-to-certainty). OWNER SPEC 2026-12-15: threshold FAMILY (97/95/90/75)
+     from portfolio_positions.csv, plotted only where captures exist; the computed
+     97% line is consistency-checked against logged total_adjusted_usdc.
+  3. PnL (OWNER SPEC 2026-12-24, equity-based):
+         PnL(t) = Equity(t) − Equity(t0) − NetExternalFlows(t0→t)
+     Equity(t) = cash + positions at mark (panel-1 total); t0 = first capture;
+     NetExternalFlows = deposits − withdrawals from deposits.json (effective from
+     each date 00:00 UTC). Zero line at t0; vertical markers at deposit dates.
+     Replaces the old standalone cash-out panel (merged into panel 1).
   4. Cash view — green free cash stacked under orange pinned-in-orders.
 
 LEGEND PLACEMENT (OWNER SPEC 2026-12-15): every panel carries its OWN legend at
@@ -28,6 +28,7 @@ Output: out/portfolio_4panel.png  (overwrite). Run any time; safe/idempotent.
 import argparse
 import csv
 import datetime as dt
+import json
 import os
 
 import matplotlib
@@ -95,20 +96,54 @@ def build(out_path):
     upl  = [float(r["near_certain_uplift_usdc"]) for r in rows]
     air  = np.array([float(r["mark_air_usdc"]) if r.get("mark_air_usdc") else np.nan
                      for r in rows])
+    cash_out = tot - air                        # NaN wherever air is NaN
+
+    # OWNER SPEC 2026-12-24 — deposits ledger for the equity-based PnL panel.
+    # PnL(t) = Equity(t) - Equity(t0) - NetExternalFlows(t0->t); Equity == panel-1 total.
+    dep_path = os.path.join(HERE, "deposits.json")
+    deposits = []
+    if os.path.exists(dep_path):
+        try:
+            deposits = json.load(open(dep_path))
+        except Exception:
+            deposits = []
+    net_dep = np.zeros(len(ts))
+    dep_marks = []
+    for d in deposits:
+        eff = d.get("effective") or (d["date"] + "T00:00:00Z")
+        try:
+            d0 = dt.datetime.strptime(eff, "%Y-%m-%dT%H:%M:%SZ")
+        except Exception:
+            continue
+        net_dep += np.where(np.array([t >= d0 for t in ts]), float(d.get("amount", 0.0)), 0.0)
+        dep_marks.append(d0)
+    pnl = tot - float(tot[0]) - net_dep
 
     fig, (a1, a2, a3, a4) = plt.subplots(4, 1, figsize=(10, 11.0), sharex=True,
                                          gridspec_kw={"height_ratios": [3, 2, 2, 2]})
     fig.suptitle("Polymarket portfolio — 15-min captures (UTC)",
                  fontsize=13, fontweight="bold")
 
-    # 1) headline: total value
-    a1.plot(ts, tot, color="#263238", lw=1.8)
-    a1.fill_between(ts, float(min(tot)) * 0.997, tot, alpha=0.18, color="#5c6bc0")
-    a1.set_ylabel("Total USD")
-    a1.set_title("Portfolio total — cash + positions at mark", fontsize=10, loc="left")
+    # 1) headline: total value MERGED WITH cash-out value (owner spec 2026-12-24).
+    #    Dark line = total (cash + positions at mark); purple line = cash-out (what
+    #    selling everything at best bid realises NOW); shaded gap = air.
+    a1.plot(ts, tot, color="#263238", lw=1.8, label="Portfolio total (cash + positions at mark)")
+    vidx = np.where(~np.isnan(cash_out))[0]
+    if len(vidx):
+        ts_v = [ts[int(i)] for i in vidx]
+        a1.plot(ts_v, cash_out[vidx], color="#8e24aa", lw=1.6,
+                label="Cash-out value (sell all at best bid)")
+        a1.fill_between(ts_v, cash_out[vidx], tot[vidx], color="#8e24aa", alpha=0.16,
+                        label="air — liquidity discount (mark above cash-out)")
+        li = int(vidx[-1])
+        a1.annotate(f"total ${tot[-1]:,.0f}  ·  cash-out ${cash_out[li]:,.0f}  ·  air ${air[li]:.2f}",
+                    xy=(0.985, 0.965), xycoords="axes fraction", ha="right", va="top",
+                    fontsize=8, color="#455a64")
+    a1.set_ylabel("USD")
+    a1.set_title("Portfolio total + cash-out value — shaded gap = air (liquidity discount)",
+                 fontsize=10, loc="left")
     a1.grid(alpha=0.25)
-    a1.annotate(f"${tot[-1]:,.0f}", (ts[-1], tot[-1]), textcoords="offset points",
-                xytext=(6, 4), fontsize=9, fontweight="bold")
+    a1.legend(loc="upper left", fontsize=7.5, framealpha=0.9)
 
     # 2) certainty-adjusted book — OWNER SPEC 2026-12-15: threshold FAMILY.
     #    The 97% line is the current one (full history, logged total_adjusted_usdc);
@@ -129,9 +164,8 @@ def build(out_path):
         a2.plot([p[0] for p in pts], [p[1] for p in pts], color=col, lw=lw,
                 label=f">{int(th * 100)}% at $1/sh")
     a2.set_ylabel("USD")
-    a2.set_title("Certainty-adjusted book — positions above threshold valued at \\$1/sh "
-                 f"(97% current: +\\${upl[-1]:.2f} uplift today; 95/90/75% from per-position "
-                 "captures since Dec 14)", fontsize=10, loc="left")
+    a2.set_title(f"Certainty-adjusted book — threshold family at $1/sh (97% current: "
+                 f"+\\${upl[-1]:.2f} uplift today)", fontsize=10, loc="left")
     a2.grid(alpha=0.25)
     a2.annotate(f"${adj[-1]:,.0f}", (ts[-1], adj[-1]), textcoords="offset points",
                 xytext=(6, 4), fontsize=9, fontweight="bold", color=col97)
@@ -139,30 +173,24 @@ def build(out_path):
     if cons_diff is not None:
         print(f"consistency: computed 97% line vs logged adjusted — max |diff| ${cons_diff:.4f}")
 
-    # 3) CASH-OUT value = total - air. air = mark above cashable-at-best-bid; it is the
-    #    liquidity discount you pay to get out NOW (worst on the wrong side of a wide or
-    #    gapped book). Plotted only where air is real (logged since 2026-12-14 06:10 UTC);
-    #    blank before that rather than fabricating history.
-    cash_out = tot - air                        # NaN wherever air is NaN
-    vidx = np.where(~np.isnan(cash_out))[0]
-    a3.set_ylabel("USD")
-    a3.set_title("Cash-out value — total minus air (realisable selling everything at best "
-                 "bid now; shaded gap = liquidity discount)", fontsize=10, loc="left")
+    # 3) PnL (OWNER SPEC 2026-12-24, equity-based):
+    #    PnL(t) = Equity(t) - Equity(t0) - NetExternalFlows(t0->t).
+    #    Equity == panel-1 total; net flows from deposits.json (deposits +, withdrawals -).
+    #    Zero line at the t0 anchor; orange dotted verticals mark deposit dates.
+    a3.plot(ts, pnl, color="#00695c", lw=1.8, label="PnL (equity-based, deposits excluded)")
+    a3.axhline(0, color="#90a4ae", lw=0.8, ls="--")
+    a3.fill_between(ts, 0, pnl, where=pnl >= 0, color="#00695c", alpha=0.12)
+    a3.fill_between(ts, 0, pnl, where=pnl < 0, color="#c62828", alpha=0.12)
+    for d0 in dep_marks:
+        if ts[0] <= d0 <= ts[-1]:
+            a3.axvline(d0, color="#ff9800", lw=1.0, ls=":", alpha=0.8)
+    a3.set_ylabel("PnL USD")
+    a3.set_title(f"PnL — equity-based, deposits excluded (anchor {ts[0]:%b %d} ${tot[0]:,.0f}; "
+                 f"deposits since: ${net_dep[-1]:,.0f})", fontsize=10, loc="left")
     a3.grid(alpha=0.25)
-    if len(vidx):
-        ts_v = [ts[int(i)] for i in vidx]
-        a3.plot(ts_v, cash_out[vidx], color="#8e24aa", lw=1.8,
-                label="Cash-out value (sell all at best bid)")
-        a3.fill_between(ts_v, cash_out[vidx], tot[vidx], color="#8e24aa", alpha=0.16,
-                        label="air — mark above cash-out (liquidity discount)")
-        li = int(vidx[-1])
-        a3.annotate(f"${cash_out[li]:,.0f}", (ts[li], cash_out[li]),
-                    textcoords="offset points", xytext=(6, -9),
-                    fontsize=9, fontweight="bold", color="#8e24aa")
-        a3.annotate(f"air ${air[li]:.2f}", (ts[li], tot[li]),
-                    textcoords="offset points", xytext=(6, 4),
-                    fontsize=8, color="#8e24aa")
-        a3.legend(loc="upper left", fontsize=7.5, framealpha=0.9)
+    a3.annotate(f"${pnl[-1]:+,.0f}", (ts[-1], pnl[-1]), textcoords="offset points",
+                xytext=(6, 4), fontsize=9, fontweight="bold", color="#00695c")
+    a3.legend(loc="upper left", fontsize=7.5, framealpha=0.9)
 
     # 4) free cash + pinned committed cash (pinned column exists only since 2026-12-13 17:09)
     pnp = np.array(pin)
@@ -202,9 +230,13 @@ def build(out_path):
             ax.spines[sp].set_visible(False)
     fig.text(0.99, 0.005, f"last: {ts[-1]:%Y-%m-%d %H:%M} UTC | n={len(rows)} rows",
              ha="right", fontsize=7, color="#777777")
-    plt.tight_layout()
+    # OWNER SPEC 2026-12-24: tight_layout + bbox_inches="tight" proved unstable on this
+    # figure (tight-bbox explosion -> MemoryError at renderer creation); explicit margins
+    # give the right-edge annotations their room deterministically.
+    fig.subplots_adjust(left=0.09, right=0.88, top=0.945, bottom=0.135,
+                        wspace=0.18, hspace=0.32)
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
-    plt.savefig(out_path, dpi=150, bbox_inches="tight")
+    plt.savefig(out_path, dpi=150)
     return len(rows), tot[-1], adj[-1]
 
 

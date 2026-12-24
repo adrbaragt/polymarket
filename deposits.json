@@ -1,0 +1,4 @@
+[
+  {"date": "2026-12-24", "effective": "2026-12-24T06:05:00Z", "amount": 1133.03,
+   "note": "cash jump detected at 06:05 capture (356.23 -> 1538.00, +1181.77 incl. ~48.7 of resolution payouts); amount awaiting owner confirmation; owner says further flows exist — add them here as {date, effective, amount} (negative = withdrawal)"}
+]
