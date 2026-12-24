@@ -1,21 +1,74 @@
 {
-  "note": "Complete external cash-flow ledger, reconstructed on-chain (pUSD 0xC011a7E12a19f7B1f670d46F03B03f3342E82DFB Transfer logs, portfolio_report.py method) and cross-validated against data-api activity residuals. Pre-anchor flows (< Dec 12) are record-keeping only: the PnL panel is anchored Dec 12 and excludes them by construction. Yield/reward income is P&L, not deposits.",
-  "deposits": [
-    {"ts": "2026-08-02T22:13Z", "amount": 99.09,   "kind": "deposit", "src": "mint(bridge)"},
-    {"ts": "2026-10-24T06:28Z", "amount": 9.98,    "kind": "deposit", "src": "mint(bridge)"},
-    {"ts": "2026-10-24T06:57Z", "amount": 1183.93, "kind": "deposit", "src": "mint(bridge)"},
-    {"ts": "2026-12-10T05:43Z", "amount": 19.79,   "kind": "perps_return", "src": "0xdca4af75705dbb50f62437045aff9921947917d2", "note": "return of Nov-9 perps withdrawals + $4.79 perps profit"},
-    {"ts": "2026-12-24T05:53Z", "amount": 1181.77, "kind": "deposit", "src": "mint(bridge)", "note": "matches activity-residual reconstruction to the cent"}
-  ],
-  "withdrawals": [
-    {"ts": "2026-11-09T13:59Z", "amount": 10.00, "kind": "withdrawal", "dst": "0xdca4af75705dbb50f62437045aff9921947917d2 (perps)"},
-    {"ts": "2026-11-09T14:34Z", "amount": 5.00,  "kind": "withdrawal", "dst": "0xdca4af75705dbb50f62437045aff9921947917d2 (perps)"}
-  ],
-  "yield_income": [
-    {"ts": "2026-12-12T00:00Z", "amount": 1.16, "src": "0x2c2795ea295d5eb51f9121b728ed2ea4e936a709 (distributor)"},
-    {"ts": "2026-12-13T00:00Z", "amount": 2.48, "src": "0x2c2795ea295d5eb51f9121b728ed2ea4e936a709 (distributor)"},
-    {"ts": "2026-12-15T00:00Z", "amount": 1.17, "src": "0x2c2795ea295d5eb51f9121b728ed2ea4e936a709 (distributor)"},
-    {"ts": "various", "amount": 5.30, "src": "REWARD/YIELD activity events (95 events)"}
-  ],
-  "validation": "Dec-24 deposit identical under both methods (on-chain Transfer log and cash-residual reconstruction); zero unexplained cash deltas Dec 12 onward."
+ "note": "Complete external cash-flow ledger, reconstructed on-chain (pUSD 0xC011a7E12a19f7B1f670d46F03B03f3342E82DFB Transfer logs, portfolio_report.py method) and cross-validated against data-api activity residuals. Pre-anchor flows (< Dec 12) are record-keeping only: the PnL panel is anchored Dec 12 and excludes them by construction. Yield/reward income is P&L, not deposits.",
+ "deposits": [
+  {
+   "ts": "2026-08-02T22:13:00Z",
+   "amount": 99.09,
+   "kind": "deposit",
+   "src": "mint(bridge)"
+  },
+  {
+   "ts": "2026-10-24T06:28:00Z",
+   "amount": 9.98,
+   "kind": "deposit",
+   "src": "mint(bridge)"
+  },
+  {
+   "ts": "2026-10-24T06:57:00Z",
+   "amount": 1183.93,
+   "kind": "deposit",
+   "src": "mint(bridge)"
+  },
+  {
+   "ts": "2026-12-10T05:43:00Z",
+   "amount": 19.79,
+   "kind": "perps_return",
+   "src": "0xdca4af75705dbb50f62437045aff9921947917d2",
+   "note": "return of Nov-9 perps withdrawals + $4.79 perps profit"
+  },
+  {
+   "ts": "2026-12-24T05:53:00Z",
+   "amount": 1181.77,
+   "kind": "deposit",
+   "src": "mint(bridge)",
+   "note": "matches activity-residual reconstruction to the cent"
+  }
+ ],
+ "withdrawals": [
+  {
+   "ts": "2026-11-09T13:59:00Z",
+   "amount": 10.0,
+   "kind": "withdrawal",
+   "dst": "0xdca4af75705dbb50f62437045aff9921947917d2 (perps)"
+  },
+  {
+   "ts": "2026-11-09T14:34:00Z",
+   "amount": 5.0,
+   "kind": "withdrawal",
+   "dst": "0xdca4af75705dbb50f62437045aff9921947917d2 (perps)"
+  }
+ ],
+ "yield_income": [
+  {
+   "ts": "2026-12-12T00:00:00Z",
+   "amount": 1.16,
+   "src": "0x2c2795ea295d5eb51f9121b728ed2ea4e936a709 (distributor)"
+  },
+  {
+   "ts": "2026-12-13T00:00:00Z",
+   "amount": 2.48,
+   "src": "0x2c2795ea295d5eb51f9121b728ed2ea4e936a709 (distributor)"
+  },
+  {
+   "ts": "2026-12-15T00:00:00Z",
+   "amount": 1.17,
+   "src": "0x2c2795ea295d5eb51f9121b728ed2ea4e936a709 (distributor)"
+  },
+  {
+   "ts": "various",
+   "amount": 5.3,
+   "src": "REWARD/YIELD activity events (95 events)"
+  }
+ ],
+ "validation": "Dec-24 deposit identical under both methods (on-chain Transfer log and cash-residual reconstruction); zero unexplained cash deltas Dec 12 onward."
 }

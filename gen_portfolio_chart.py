@@ -11,12 +11,14 @@ Panels top->bottom:
      (resolve-to-certainty). OWNER SPEC 2026-12-15: threshold FAMILY (97/95/90/75)
      from portfolio_positions.csv, plotted only where captures exist; the computed
      97% line is consistency-checked against logged total_adjusted_usdc.
-  3. PnL (OWNER SPEC 2026-12-24, equity-based):
-         PnL(t) = Equity(t) − Equity(t0) − NetExternalFlows(t0→t)
-     Equity(t) = cash + positions at mark (panel-1 total); t0 = first capture;
-     NetExternalFlows = deposits − withdrawals from deposits.json (effective from
-     each date 00:00 UTC). Zero line at t0; vertical markers at deposit dates.
-     Replaces the old standalone cash-out panel (merged into panel 1).
+  3. PnL since inception (OWNER SPEC 2026-12-24, inception basis):
+         PnL(t) = Equity(t) − seed − NetExternalFlows(seed→t)
+     Equity(t) = cash + positions at mark (panel-1 total); seed = first on-chain
+     deposit (Aug 2, $99.09); flows from flows_ledger.json (deposits, withdrawals,
+     perps returns; yield income excluded as it is P&L). Because flows are
+     subtracted, deposits no longer step the line. Zero line at $0; orange dotted
+     verticals mark post-anchor flow dates. Replaces the old standalone cash-out
+     panel (merged into panel 1).
   4. Cash view — green free cash stacked under orange pinned-in-orders.
 
 LEGEND PLACEMENT (OWNER SPEC 2026-12-15): every panel carries its OWN legend at
@@ -98,26 +100,40 @@ def build(out_path):
                      for r in rows])
     cash_out = tot - air                        # NaN wherever air is NaN
 
-    # OWNER SPEC 2026-12-24 — deposits ledger for the equity-based PnL panel.
-    # PnL(t) = Equity(t) - Equity(t0) - NetExternalFlows(t0->t); Equity == panel-1 total.
-    dep_path = os.path.join(HERE, "deposits.json")
-    deposits = []
-    if os.path.exists(dep_path):
+    # OWNER SPEC 2026-12-24 (inception basis): PnL since wallet inception.
+    #   PnL_inc(t) = Equity(t) - seed - NetExternalFlows(seed -> t)
+    # Equity == panel-1 total; seed = first on-chain deposit (Aug 2, $99.09);
+    # flows from flows_ledger.json (deposits/withdrawals/perps-returns; yield
+    # income excluded — it is P&L, not a cash movement). Deposits no longer
+    # create steps in this basis: they are subtracted, so the line is continuous.
+    ledger_path = os.path.join(HERE, "flows_ledger.json")
+    seed = 99.09
+    flows = []
+    if os.path.exists(ledger_path):
         try:
-            deposits = json.load(open(dep_path))
+            led = json.load(open(ledger_path))
+            dep = led.get("deposits", [])
+            seed = float(dep[0]["amount"]) if dep else seed
+            def _pt(s):
+                for fmt in ("%Y-%m-%dT%H:%M:%SZ", "%Y-%m-%dT%H:%MZ"):
+                    try:
+                        return dt.datetime.strptime(s, fmt)
+                    except ValueError:
+                        continue
+                raise ValueError(s)
+            for e in dep[1:]:
+                flows.append((_pt(e["ts"]), float(e["amount"])))
+            for e in led.get("withdrawals", []):
+                flows.append((_pt(e["ts"]), -float(e["amount"])))
         except Exception:
-            deposits = []
-    net_dep = np.zeros(len(ts))
-    dep_marks = []
-    for d in deposits:
-        eff = d.get("effective") or (d["date"] + "T00:00:00Z")
-        try:
-            d0 = dt.datetime.strptime(eff, "%Y-%m-%dT%H:%M:%SZ")
-        except Exception:
-            continue
-        net_dep += np.where(np.array([t >= d0 for t in ts]), float(d.get("amount", 0.0)), 0.0)
-        dep_marks.append(d0)
-    pnl = tot - float(tot[0]) - net_dep
+            flows = []
+    flows.sort(key=lambda f: f[0])
+    cumflow = np.zeros(len(ts))
+    flow_marks = []
+    for d0, amt in flows:
+        cumflow += np.where(np.array([t >= d0 for t in ts]), amt, 0.0)
+        flow_marks.append(d0)
+    pnl = tot - seed - cumflow
 
     fig, (a1, a2, a3, a4) = plt.subplots(4, 1, figsize=(10, 11.0), sharex=True,
                                          gridspec_kw={"height_ratios": [3, 2, 2, 2]})
@@ -177,16 +193,17 @@ def build(out_path):
     #    PnL(t) = Equity(t) - Equity(t0) - NetExternalFlows(t0->t).
     #    Equity == panel-1 total; net flows from deposits.json (deposits +, withdrawals -).
     #    Zero line at the t0 anchor; orange dotted verticals mark deposit dates.
-    a3.plot(ts, pnl, color="#00695c", lw=1.8, label="PnL (equity-based, deposits excluded)")
+    a3.plot(ts, pnl, color="#00695c", lw=1.8, label="PnL since inception (external flows excluded)")
     a3.axhline(0, color="#90a4ae", lw=0.8, ls="--")
     a3.fill_between(ts, 0, pnl, where=pnl >= 0, color="#00695c", alpha=0.12)
     a3.fill_between(ts, 0, pnl, where=pnl < 0, color="#c62828", alpha=0.12)
-    for d0 in dep_marks:
+    for d0 in flow_marks:
         if ts[0] <= d0 <= ts[-1]:
             a3.axvline(d0, color="#ff9800", lw=1.0, ls=":", alpha=0.8)
     a3.set_ylabel("PnL USD")
-    a3.set_title(f"PnL — equity-based, deposits excluded (anchor {ts[0]:%b %d} ${tot[0]:,.0f}; "
-                 f"deposits since: ${net_dep[-1]:,.0f})", fontsize=10, loc="left")
+    a3.set_title(f"PnL since inception — seed ${seed:,.2f} (Aug 2), external flows subtracted "
+                 f"(ledger: flows_ledger.json); Dec-12 capture starts at +\\${pnl[0]:,.0f}",
+                 fontsize=10, loc="left")
     a3.grid(alpha=0.25)
     a3.annotate(f"${pnl[-1]:+,.0f}", (ts[-1], pnl[-1]), textcoords="offset points",
                 xytext=(6, 4), fontsize=9, fontweight="bold", color="#00695c")
