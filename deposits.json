@@ -1,4 +1,4 @@
 [
-  {"date": "2026-12-24", "effective": "2026-12-24T06:05:00Z", "amount": 1181.77,
-   "note": "sole external flow in wallet history per data-api activity cursor-paging reconstruction (trades+redeems+rewards+yield explain every other cash delta to the cent; wallet history begins Dec 8). Zero residuals <= $50. Rewards: 168 REWARD/YIELD events totalling $6.38 (income, not deposits)."}
+  {"date": "2026-12-24", "effective": "2026-12-24T05:53:00Z", "amount": 1181.77,
+   "note": "post-anchor deposits only (chart PnL anchored Dec 12); full historical ledger incl. pre-anchor deposits/withdrawals/yields in flows_ledger.json; on-chain-verified (pUSD Transfer logs) and residual-validated to the cent"}
 ]
