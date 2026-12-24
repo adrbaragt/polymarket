@@ -1,24 +1,48 @@
-[
- {
-  "label": "BTC reach-55k NO Dec31 (directional)",
-  "token": "94586320697265937650127528050007810529599879638787434137846003326158065021786",
-  "side": "BUY",
-  "px": 0.893,
-  "shares": 80.0,
-  "usd": 71.44,
-  "placed_at": "2026-12-24T07:55:42.202500+00:00",
-  "end": "2027-01-01T05:00:00Z",
-  "ledger": "directional"
- },
- {
-  "label": "Anthropic best-model NO Dec (directional)",
-  "token": "101106027123457230511923560603100933782439732335133293995646065340833826927163",
-  "side": "BUY",
-  "px": 0.89,
-  "shares": 56.2,
-  "usd": 50.02,
-  "placed_at": "2026-12-24T07:55:42.202500+00:00",
-  "end": "2027-01-01T04:59:00Z",
-  "ledger": "directional"
- }
-]
+{
+ "bets": [
+  {
+   "label": "BTC reach-55k NO Dec31 (directional)",
+   "token": "94586320697265937650127528050007810529599879638787434137846003326158065021786",
+   "side": "BUY",
+   "px": 0.893,
+   "shares": 80.0,
+   "usd": 71.44,
+   "placed_at": "2026-12-24T07:55:42.202500+00:00",
+   "end": "2027-01-01T05:00:00Z",
+   "ledger": "directional"
+  },
+  {
+   "label": "Anthropic best-model NO Dec (directional)",
+   "token": "101106027123457230511923560603100933782439732335133293995646065340833826927163",
+   "side": "BUY",
+   "px": 0.89,
+   "shares": 56.2,
+   "usd": 50.02,
+   "placed_at": "2026-12-24T07:55:42.202500+00:00",
+   "end": "2027-01-01T04:59:00Z",
+   "ledger": "directional"
+  },
+  {
+   "ts": "2026-12-24T18:59:11Z",
+   "market": "Bab el-Mandeb 195+ ships week Dec21 YES",
+   "side": "YES",
+   "shares": 127.1,
+   "px": 0.59,
+   "usd": 74.99,
+   "order_id": "0xbf793cb17daf89ef4ed555d1a3521fc1c09882ec7181c72efed66dcd58394726",
+   "token": "537953773128542706819343507527056554666268459243440435617935707977126248448",
+   "note": "owner-ruled 2026-12-24 ~19:10 UTC 'Put 75 USD on Bab el-Mandeb ship transits, D2028 odds'; directional (outside carry band), R14 separate ledger"
+  },
+  {
+   "ts": "2026-12-24T18:59:11Z",
+   "market": "D2028 odds 68-70% Dec25 YES",
+   "side": "YES",
+   "shares": 85.2,
+   "px": 0.88,
+   "usd": 74.98,
+   "order_id": "0xe440aeb13e5a1c020cb039e60ee3292dea5a215cbb919012292ec451f02f1a90",
+   "token": "1155362186283897135689079451180616733273813706165350594867544241726082253824",
+   "note": "owner-ruled 2026-12-24 ~19:10 UTC 'Put 75 USD on Bab el-Mandeb ship transits, D2028 odds'; directional (outside carry band), R14 separate ledger"
+  }
+ ]
+}
