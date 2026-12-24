@@ -16,7 +16,9 @@ Panels top->bottom:
      Equity(t) = cash + positions at mark (panel-1 total); seed = first on-chain
      deposit (Aug 2, $99.09); flows from flows_ledger.json (deposits, withdrawals,
      perps returns; yield income excluded as it is P&L). Because flows are
-     subtracted, deposits no longer step the line. Zero line at $0; orange dotted
+     subtracted, deposits no longer step the line. Daily-PnL bar chart (green >=0 /
+     red <0, twin right axis) shares this panel — owner spec 2026-12-24 rev 2.
+     Zero line at $0; orange dotted
      verticals mark post-anchor flow dates. Replaces the old standalone cash-out
      panel (merged into panel 1).
   4. Cash view — green free cash stacked under orange pinned-in-orders.
@@ -189,10 +191,13 @@ def build(out_path):
     if cons_diff is not None:
         print(f"consistency: computed 97% line vs logged adjusted — max |diff| ${cons_diff:.4f}")
 
-    # 3) PnL (OWNER SPEC 2026-12-24, equity-based):
-    #    PnL(t) = Equity(t) - Equity(t0) - NetExternalFlows(t0->t).
-    #    Equity == panel-1 total; net flows from deposits.json (deposits +, withdrawals -).
-    #    Zero line at the t0 anchor; orange dotted verticals mark deposit dates.
+    # 3) PnL (OWNER SPEC 2026-12-24, inception basis) + DAILY P&L BARS
+    #    (owner spec 2026-12-24 rev 2): same panel carries a daily-PnL bar chart —
+    #    green bars = profitable UTC days, red = losing days — on a twin y-axis so
+    #    the ±bars stay readable next to the $200-500 cumulative line. Daily Δ =
+    #    last captured PnL of the day − last captured PnL of the prior day (first
+    #    day measured within itself); because external flows are subtracted from
+    #    the cumulative basis by construction, the bars show pure performance.
     a3.plot(ts, pnl, color="#00695c", lw=1.8, label="PnL since inception (external flows excluded)")
     a3.axhline(0, color="#90a4ae", lw=0.8, ls="--")
     a3.fill_between(ts, 0, pnl, where=pnl >= 0, color="#00695c", alpha=0.12)
@@ -200,14 +205,44 @@ def build(out_path):
     for d0 in flow_marks:
         if ts[0] <= d0 <= ts[-1]:
             a3.axvline(d0, color="#ff9800", lw=1.0, ls=":", alpha=0.8)
+    # daily aggregation
+    byday = {}
+    for t, p in zip(ts, pnl):
+        byday.setdefault(t.date(), []).append(p)
+    day_keys = sorted(byday)
+    day_center, day_delta = [], []
+    prev_last = None
+    for d in day_keys:
+        vals = byday[d]
+        base = vals[0] if prev_last is None else prev_last
+        day_center.append(dt.datetime.combine(d, dt.time(12, 0)))
+        day_delta.append(vals[-1] - base)
+        prev_last = vals[-1]
+    b3 = a3.twinx()
+    pos_i = [i for i, v in enumerate(day_delta) if v >= 0]
+    neg_i = [i for i, v in enumerate(day_delta) if v < 0]
+    if pos_i:
+        b3.bar([day_center[i] for i in pos_i], [day_delta[i] for i in pos_i],
+               width=0.72, color="#2e7d32", alpha=0.75, edgecolor="#1b5e20", linewidth=0.4,
+               label="Daily P&L ≥ 0 (right axis)", zorder=1)
+    if neg_i:
+        b3.bar([day_center[i] for i in neg_i], [day_delta[i] for i in neg_i],
+               width=0.72, color="#c62828", alpha=0.75, edgecolor="#8e0000", linewidth=0.4,
+               label="Daily P&L < 0 (right axis)", zorder=1)
+    b3.set_ylabel("daily Δ USD", fontsize=8, color="#455a64")
+    b3.tick_params(axis="y", labelsize=7, colors="#455a64")
     a3.set_ylabel("PnL USD")
+    n_pos = sum(1 for v in day_delta if v >= 0)
     a3.set_title(f"PnL since inception — seed ${seed:,.2f} (Aug 2), external flows subtracted "
-                 f"(ledger: flows_ledger.json); Dec-12 capture starts at +\\${pnl[0]:,.0f}",
+                 f"(ledger: flows_ledger.json); Dec-12 capture starts at +\\${pnl[0]:,.0f}  ·  "
+                 f"daily bars right axis ({n_pos}/{len(day_delta)} days green)",
                  fontsize=10, loc="left")
     a3.grid(alpha=0.25)
     a3.annotate(f"${pnl[-1]:+,.0f}", (ts[-1], pnl[-1]), textcoords="offset points",
                 xytext=(6, 4), fontsize=9, fontweight="bold", color="#00695c")
-    a3.legend(loc="upper left", fontsize=7.5, framealpha=0.9)
+    h1, l1 = a3.get_legend_handles_labels()
+    h2, l2 = b3.get_legend_handles_labels()
+    a3.legend(h1 + h2, l1 + l2, loc="upper left", fontsize=7.5, framealpha=0.9)
 
     # 4) free cash + pinned committed cash (pinned column exists only since 2026-12-13 17:09)
     pnp = np.array(pin)
