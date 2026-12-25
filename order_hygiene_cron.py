@@ -34,7 +34,7 @@ NOW = datetime.datetime.now(datetime.timezone.utc)
 DRY = "--dry-run" in sys.argv
 CUSHION = 20.0             # ×2 owner 2026-12-25 (×3 moderated: no deposit)
 RELAX_RESERVE = 200.0      # ×2 owner 2026-12-25
-MIN_CLIP = 50.0            # ×2 owner 2026-12-25
+MIN_CLIP = 0.0             # owner 2026-12-25 (2nd ruling): floor -> $0, parameter kept as fee-introduction buffer knob (§9); raise to ~$10-20 if venue fees ever appear
 VEL_NORMAL = 1.0
 VEL_RELAXED = 0.6
 
