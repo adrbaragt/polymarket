@@ -11,7 +11,7 @@ Pieces:
   book()           clob /book for one token (bid/ask/depth/tick)
   spot()/klines()  binance public reference feed
   llm()            openrouter chat (E1 decided-check)
-  send_email()     SMTP digest (creds parsed from ~/.hermes/config.yaml)
+  send_email()     SMTP digest (creds parsed from the standalone scheduled-jobs gmail-smtp env)
   ledger_*         JSONL append-only bracket ledger
 """
 import json
@@ -27,8 +27,10 @@ GAMMA = "https://gamma-api.polymarket.com"
 CLOB = "https://clob.polymarket.com"
 DATA = "https://data-api.polymarket.com/v2"
 BINANCE = "https://api.binance.com"
-HERMES_ENV = os.path.expanduser("~/.hermes/.env")
-HERMES_CFG = os.path.expanduser("~/.hermes/config.yaml")
+# uninstall-plan D9 repoint (owner GO 2026-12-25): standalone credential files replace
+# the former Hermes-tree env/config (SMTP extraction values probed identical pre-patch).
+STD_ENV = os.path.expanduser("~/.config/scheduled-jobs/env")                  # OpenRouter + shared keys
+STD_ENV_FILE = os.path.expanduser("~/.config/scheduled-jobs/gmail-smtp.env")   # MCP_EMAIL_* SMTP creds
 LEDGER = os.path.join(HERE, "brackets.jsonl")
 REJECTS = os.path.join(HERE, "rejects.jsonl")
 SNAPS = os.path.join(HERE, "snapshots.jsonl")
@@ -252,7 +254,7 @@ LLM_SYS = (
 
 
 def llm(prompt):
-    key = env(HERMES_ENV, "OPENROUTER_API_KEY")
+    key = env(STD_ENV, "OPENROUTER_API_KEY")
     if not key:
         return None
     body = json.dumps({
@@ -310,11 +312,14 @@ def snaps_append(row):
 
 # --------------------------------------------------------------- email -------
 def smtp_cfg(key):
+    # uninstall-plan D9 repoint (2026-12-25): KEY=VALUE standalone file replaces the
+    # former Hermes-tree YAML scan (values verified identical pre-patch).
     try:
-        for line in open(HERMES_CFG):
-            m = re.search(rf"MCP_EMAIL_{key}:\s*'?([^'\n]+)'?", line)
-            if m:
-                return m.group(1).strip()
+        for line in open(STD_ENV_FILE):
+            t = line.strip()
+            pref = f"MCP_EMAIL_{key}="
+            if t.startswith(pref) and not t.startswith("#"):
+                return t.split("=", 1)[1].strip().strip('"').strip("'")
     except OSError:
         pass
     return None

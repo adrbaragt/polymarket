@@ -24,8 +24,8 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 POLY_ENV = os.path.join(HERE, ".env")
-HERMES_ENV = os.path.expanduser("~/.hermes/.env")
-TG_ENV = os.path.expanduser("~/.config/opencode-telegram-bot/.env")  # Adrbarocbot (migrated 2026-12-11; telegram only — HERMES_ENV stays for OpenRouter)
+STD_ENV = os.path.expanduser("~/.config/scheduled-jobs/env")  # uninstall D9 repoint 2026-12-25 (was ~/.hermes/.env)
+TG_ENV = os.path.expanduser("~/.config/opencode-telegram-bot/.env")  # Adrbarocbot (migrated 2026-12-11; telegram only — STD_ENV covers OpenRouternRouter)
 GAMMA = "https://gamma-api.polymarket.com"
 CLOB = "https://clob.polymarket.com"
 DATA = "https://data-api.polymarket.com/v2"
@@ -281,7 +281,7 @@ Be concise and concrete; use plain markdown, no preamble."""
 
 
 def llm_review(payload):
-    key = env(HERMES_ENV, "OPENROUTER_API_KEY") or os.environ.get("OPENROUTER_API_KEY")
+    key = env(STD_ENV, "OPENROUTER_API_KEY") or os.environ.get("OPENROUTER_API_KEY")
     if not key:
         return None, "no OpenRouter key"
     body = json.dumps({"model": MODEL, "temperature": 0.2, "max_tokens": 8000,
