@@ -8,12 +8,15 @@ Pipeline per run:
       gap >= 2c below best bid  AND  zero sells at-or-below our price in last 20 trades
       AND  (<=24h to resolution OR best bid >= 0.99).
  2. Rebuild tracked set to resting-only.
- 3. NORMAL hunt: full gates (cost .93-.98, band 1.5-5%, depth, spr<=2c, vol) AND
-    velocity >= 1.0%/day, 12-96h window, R5/R6/weather/churn + CB-R13 exclusions,
-    no stacking on held markets, scenario tail cap 20%.
-    Deploy down to the $30 cushion (min clip $25).
- 4. If nothing qualifies AND unpinned > $100: RELAXED tier — same gates but velocity
-    floor 0.6%/day; deploy only the excess above $100 (min clip $25).
+  3. NORMAL hunt: full gates (owner rulings 2026-12-25: cost band 0.90-0.98, tot 1.5-11%,
+     depth, spr<=2c, vol) AND velocity >= VEL_NORMAL, 12-96h window, R5/R6/weather/churn +
+     CB-R13 exclusions, crypto legs exclude BTC/ETH assets (owner ruling 2026-12-25: alts
+     only), no stacking on held markets, scenario tail cap 20% (spike-side 10% per R15).
+     Deploy down to the CUSHION reserve (MIN_CLIP -> $0 per owner 2nd ruling).
+  4. If nothing qualifies AND unpinned > RELAX_RESERVE: RELAXED tier — same gates but
+     velocity floor VEL_RELAXED; deploy only the excess above RELAX_RESERVE.
+     (Owner 2026-12-25 chat ruling: both floors lowered to 0.5%/day — idle-capital
+     mandate; tiers converged, machinery kept for future splits.)
  5. Else: explicit idle notice (R11 — idle is a position).
  6. Telegram on every action; restart carry monitor so tracked changes propagate.
 Read-only except cancels/places; never touches other-session orders.
@@ -35,8 +38,11 @@ DRY = "--dry-run" in sys.argv
 CUSHION = 20.0             # ×2 owner 2026-12-25 (×3 moderated: no deposit)
 RELAX_RESERVE = 200.0      # ×2 owner 2026-12-25
 MIN_CLIP = 0.0             # owner 2026-12-25 (2nd ruling): floor -> $0, parameter kept as fee-introduction buffer knob (§9); raise to ~$10-20 if venue fees ever appear
-VEL_NORMAL = 1.0
-VEL_RELAXED = 0.6
+# Owner ruling 2026-12-25 (chat): idle-capital mandate — deploy even at ~0.5%/day expected
+# return ("a lot of unpinned funds ... try to deploy some of it"). Both tier floors lowered
+# 1.0/0.6 -> 0.5; tiers converge, machinery kept.
+VEL_NORMAL = 0.5
+VEL_RELAXED = 0.5
 
 def jget(u, p=None):
     url = u + ("?" + urllib.parse.urlencode(p) if p else "")
@@ -74,6 +80,10 @@ R6 = re.compile(r"tweet|mention|phrase|character|instagram|tiktok|youtube|twitch
 WEATHER = re.compile(r"temperature|rainfall|snow|degree|fahrenheit|celsius|forecast|inches of|snowfall|wind speed|hurricane|tornado", re.I)
 CHURN = re.compile(r"up or down|down or up|up or flat|5 ?minute|15 ?minute|one hour|1 hour|next hour|next 5|next 15|next 60|in the next|hourly|daily close", re.I)
 CB = re.compile(r"central bank|reserve bank|bank of|interest rate|rate cut|rate hike|rate decision|monetary polic|fed\b|fomc|fdv\b|first to hit", re.I)
+# Owner ruling 2026-12-25 (chat): when hunting crypto, pick OTHER cryptos than BTC or ETH —
+# those families are excluded from candidates outright (held exposure already ample there);
+# alt assets (SOL/XRP/DOGE/...) and all non-crypto tails remain fully eligible.
+BTC_ETH_RX = re.compile(r"bitcoin|\bbtc\b|ethereum|\beth\b|\bether\b")
 def excl(q):
     return bool(SPORTS.search(q) or R6.search(q) or WEATHER.search(q) or CHURN.search(q) or CB.search(q))
 
@@ -197,6 +207,8 @@ def hunt(vel_floor):
             ql = q.lower()
             crypto = bool(re.search(r"bitcoin|ethereum|solana|ripple|dogecoin|xrp|btc|eth\b|sol\b", ql))
             for out, tok in zip(outs, toks):
+                if BTC_ETH_RX.search(ql) or BTC_ETH_RX.search(str(out).lower()):
+                    continue    # owner ruling 2026-12-25: no BTC/ETH crypto legs
                 b = jget(f"{CLOB}/book", {"token_id": tok}) or {}
                 bids = sorted(((float(x["price"]), float(x["size"])) for x in b.get("bids", []) or []), reverse=True)
                 asks = sorted(((float(x["price"]), float(x["size"])) for x in b.get("asks", []) or []))
@@ -208,6 +220,8 @@ def hunt(vel_floor):
                 tot = (1 - bb) / bb * 100; vel = tot / (hrs / 24); spr = ba - bb
                 if vel < vel_floor:
                     continue
+                # 2026-12-25 one-shot waiver run (owner ruling 'admit all three'): vol gate
+                # briefly 2.5k/1.5k admitted the XRP/SOL/Saičić legs; thresholds restored same day.
                 if not (1.5 <= tot <= 11.0 and bd >= (40 if crypto else 100) and spr <= 0.02 and vol >= (20000 if crypto else 3000)):
                     # tot cap 5.0→11.0 raised in tandem with the 0.90 floor (owner 2026-12-25):
                     # the return at the 0.90 entry IS ~11.1%; without the tandem raise the widened
@@ -301,7 +315,7 @@ if budget_normal >= MIN_CLIP:
             if d.get("slug"):
                 held_slugs.add(str(d.get("slug")))
     if placed_normal and not DRY:
-        rp.telegram("🟢 Order-hygiene cron DEPLOY (normal tier >=1%/day): " +
+        rp.telegram(f"🟢 Order-hygiene cron DEPLOY (normal tier >={VEL_NORMAL}%/day): " +
                     "; ".join(f"{q[:34]} {s} sh @ {p} ({v:.2f}%/d)" for q, s, p, v, _ in placed_normal) + ". Maker post-only.")
 # recompute free cash after normal-tier placements for the relaxed tier
 pin2 = sum((float(o["original_size"]) - float(o.get("size_matched") or 0)) * float(o["price"])
@@ -314,7 +328,7 @@ if budget >= MIN_CLIP:
     note(f"[hunt relaxed] {len(rows)} candidates >= {VEL_RELAXED}%/d (free {unpinned2:,.2f} > {RELAX_RESERVE})")
     placed2 = deploy(rows, budget, "relaxed")
     if placed2 and not DRY:
-        rp.telegram("🟡 Order-hygiene cron DEPLOY (RELAXED tier >=0.6%/day, excess above $100): " +
+        rp.telegram(f"🟡 Order-hygiene cron DEPLOY (RELAXED tier >={VEL_RELAXED}%/day, excess above ${RELAX_RESERVE:.0f}): " +
                     "; ".join(f"{q[:34]} {s} sh @ {p} ({v:.2f}%/d)" for q, s, p, v, _ in placed2) + ". Maker post-only.")
 n_placed = len(placed_normal) + (len(placed2) if "placed2" in dir() else 0)
 if not DRY and n_placed == 0 and (budget_normal >= MIN_CLIP or budget >= MIN_CLIP):
