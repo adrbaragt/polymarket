@@ -45,8 +45,11 @@
    "usd": 74.98,
    "order_id": "0xe440aeb13e5a1c020cb039e60ee3292dea5a215cbb919012292ec451f02f1a90",
    "token": "1155362186283897135689079451180616733273813706165350594867544241726082253824",
-   "note": "owner-ruled 2026-12-24 ~19:10 UTC 'Put 75 USD on Bab el-Mandeb ship transits, D2028 odds'; directional (outside carry band), R14 separate ledger"
+   "note": "owner-ruled 2026-12-24 ~19:10 UTC 'Put 75 USD on Bab el-Mandeb ship transits, D2028 odds'; directional (outside carry band), R14 separate ledger",
+   "status": "CANCELLED unfilled",
+   "cancelled_ts": "2026-12-25T04:55:00Z",
+   "cancel_reason": "owner ruling: review-and-remove unlikely-to-fill; bid drifted to 0.929 vs our 0.880 with 12h left"
   }
  ],
- "note_active_total": 196.44
+ "note_active_total": 121.46000000000001
 }
