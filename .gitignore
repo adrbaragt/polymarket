@@ -58,3 +58,5 @@ fed_375_pair_deploy.json
 fed_topup_state.json
 pair_watch_state.json
 portfolio_positions.csv
+# dated operator snapshots (state/code backups — never committed)
+*.bak-*
