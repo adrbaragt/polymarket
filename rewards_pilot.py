@@ -46,9 +46,9 @@ GAMMA = "https://gamma-api.polymarket.com"
 CLOB = "https://clob.polymarket.com"
 DATA = "https://data-api.polymarket.com"
 PILOT_DAYS = 7
-TOTAL_CAP = 250.0           # owner-raised 150 -> 250 on 2026-12-12 for the weather-leg expansion
-MARKET_CAP = 50.0
-CASH_FLOOR = 30.0
+TOTAL_CAP = 500.0           # owner-raised 150->250 2026-12-12; ×2 -> 500 on 2026-12-25
+MARKET_CAP = 100.0   # ×2 owner 2026-12-25
+CASH_FLOOR = 60.0    # ×2 owner 2026-12-25
 KILL_TRADING_PNL = 0.0            # owner reset 2026-12-13 (was -20): the structural pilot
                                   # must be SELF-FUNDING — any trading loss freezes it. The
                                   # dead weather legs are carved out (pilot_pnl), so this

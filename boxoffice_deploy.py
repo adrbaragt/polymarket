@@ -34,12 +34,12 @@ CLOB = "https://clob.polymarket.com"
 FEIJ_COND = "0x97c0b1316b8d9ba677414e8a682948e7560c1af60fc239b085a68cc467c21f23"
 LUX_COND = "0xe47bf7ef4d5476dba1e9c920b82cfeb54157399f951fdc83ac7868d4896d1b51"
 FILLS_SINCE = 1796974800          # 2026-12-11 07:40 UTC
-SLEEVE_CAP = 225.0
-FILM_CAP = 75.0
+SLEEVE_CAP = 450.0  # ×2 owner 2026-12-25
+FILM_CAP = 150.0   # ×2 owner 2026-12-25
 MIN_COST, MAX_COST = 0.95, 0.982
 MAX_SPREAD, MIN_DEPTH, MIN_VOL = 0.06, 100.0, 100.0
 EXPIRY = dt.datetime(2026, 12, 13, 13, 0, tzinfo=dt.UTC)
-CASH_FLOOR = 30.0
+CASH_FLOOR = 60.0   # ×2 owner 2026-12-25
 S = requests.Session()
 S.headers.update({"User-Agent": "bo-deploy/1.0"})
 

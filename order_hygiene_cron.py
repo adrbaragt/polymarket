@@ -32,9 +32,9 @@ CLOB = "https://clob.polymarket.com"
 TRACKED = "/tmp/opencode/tracked_orders.json"
 NOW = datetime.datetime.now(datetime.timezone.utc)
 DRY = "--dry-run" in sys.argv
-CUSHION = 10.0
-RELAX_RESERVE = 100.0
-MIN_CLIP = 25.0
+CUSHION = 20.0             # ×2 owner 2026-12-25 (×3 moderated: no deposit)
+RELAX_RESERVE = 200.0      # ×2 owner 2026-12-25
+MIN_CLIP = 50.0            # ×2 owner 2026-12-25
 VEL_NORMAL = 1.0
 VEL_RELAXED = 0.6
 
@@ -234,7 +234,7 @@ def deploy(rows, budget, tag):
     for r in rows:
         if budget < MIN_CLIP:
             break
-        clip = min(100.0, budget)
+        clip = min(200.0, budget)  # nominal ×2; fat-tail zone capped below at R2
         t = r["tail"]
         room = 0.20 * total_val - tail_cost.get(t, 0.0)
         if room < MIN_CLIP:
@@ -257,6 +257,9 @@ def deploy(rows, budget, tag):
         if any(str(o.get("asset_id")) == str(r["tok"]) for o in c.get_open_orders()):
             note(f"[skip {tag}] {r['q'][:44]} — already resting")
             continue
+        # owner 2026-12-25: fat-tail zone (0.90–0.95) half-size phase-in — nominal $100
+        # vs core $200 until ~10 resolved legs in the zone graduate it (§5.1/§10).
+        clip = min(clip, 200.0 if bb >= 0.95 else 100.0)
         shares = round(clip / bb, 1)
         if DRY:
             note(f"[dry-run {tag}] would place {r['q'][:48]} {shares} sh @ {bb} (${clip:.2f}, {vel:.2f}%/d)")

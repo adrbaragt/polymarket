@@ -34,7 +34,7 @@ Two identities govern every decision:
 |---|------|-----|
 | R1 | **Maker / post-only by default; taker allowed when it beats the limit path.** A market order may be placed only when the expected daily return net of the taker fee (`0.10 · p · (1−p)`) plus the crossed spread exceeds what the limit-order alternative would earn (e.g. waiting costs more in spread or lost velocity than the fee, or the leg converges faster than the quote moves). Maker remains the default; every taker fill is logged with the comparison that justified it. | Zero fees is the business model; fee-enabled markets charge takers `0.10 · p · (1−p)` per share (0.3¢ at a 0.97 favorite, 2.5¢ at 0.50 — 10–80% of a typical carry edge). Amended 2026-12-23 (owner): taker fees accepted where the daily return beats the limit path. |
 | R2 | **No blind chasing — but a moved price may be chased if it still justifies the trade.** The decision is always anchored to the *live* quote, not the quote that started the hunt: re-evaluate all §4 gates at the new price and proceed only if the leg still passes every gate (return band, cost ceiling, spread, depth, horizon). If the move took it out of band, it is skipped. Distinguish the *kind* of move: carry decay / queue luck = chaseable within the band; a repricing on **new information** (news, estimates, status changes) = stand down even if nominally in band, because the thesis, not just the price, has changed. | Fill-at-worse is adverse selection when the move is informed; it is merely paying fair carry when the move is mechanical. The band, not ego about the original entry, decides. |
-| R3 | **Keep ≥ $10 uncommitted** at all times (raw USDC − value of resting BUY orders). | Operational reserve. Amended 2026-12-23 (owner): floor reduced $30 → $10. |
+| R3 | **Keep ≥ $20 uncommitted** at all times (raw USDC − value of resting BUY orders). | Operational reserve. Amended 2026-12-23 (owner): floor reduced $30 → $10. Re-scaled 2026-12-25 (owner): ×2 sizing scale — the ×3 instruction moderated by the no-deposit reality; fat-tail zone 0.90–0.95 phased at half-size until ~10 resolved legs (§5.1, §10). |
 | R4 | **No single binary > ~20% of equity**; when trimming, do it with resting maker SELLS on a ladder — never hit the bid. | Concentration + exits should earn, not donate, the spread. |
 | R5 | **No sports. Ever.** Owner rule; corroborated by measurement (Dec-2026 study: no calibration gap survives the cost ledger at n=95; wide books, 1000 bps taker fees, in-play adverse selection). | Too volatile, costs > edge. |
 | R6 | **No dispute-magnet markets:** phrase/mention/tweet-count markets, exact-value weather buckets ("temperature in DC at noon"), vote/ballot-count buckets, stale-source markets (data lags or contradicts the premise). | UMA discretion = tail risk no premium compensates. |
@@ -108,7 +108,7 @@ Dated near-certainties (crypto bands/dips, central-bank decisions, settled polit
 - **Central-bank decisions carry event risk (R13):** enter only when consensus-locked by a
   fresh official signal, else half-size or skip. Measured proof: Chile Dec-2026 (YES @ 0.870
   → resolved NO, −100%) — a CB ladder is not free carry.
-- Sizing per leg: $50–120; total deployment = spendable − $10 floor.
+- Sizing per leg: **$100–240 core band (0.95–0.98)**; **$50–120 fat-tail zone (0.90–0.95)** — half-size phase-in until ~10 resolved legs in the zone earn graduation to core scale (owner 2026-12-25); total deployment = spendable − $20 floor.
 - **Correlation map is mandatory before a multi-leg fill:** e.g. BTC-spike NO + BTC-crash NO
   + ETH-rip NO = disjoint tails, OK; three legs that die on the same move = one big bet, NO.
 - **Redeploy allocation floor (owner ruling 2026-12-25):** each hygiene redeploy cycle gives
@@ -124,7 +124,7 @@ Dated near-certainties (crypto bands/dips, central-bank decisions, settled polit
 - Only **opening-weekend brackets/thresholds** — never "total gross" long-dated legs.
 - **Favourite side only**, cost ≥ 0.95; entry zone 0.93–0.97, **before estimates land**
   (Thu–Sat). After estimates, the premium grinds to <1% within hours: skip, don't chase.
-- **≤ $75 per film** across all its legs (thin books); maker-only, bid at/below displayed
+- **≤ $150 per film** across all its legs (thin books); maker-only, bid at/below displayed
   bid or ask−1 tick, **never pay ask** (5¢ spreads).
 - Skip any leg whose bracket boundary sits within ~5% of the current projection
   (estimate-vs-final revision is the paid risk).
@@ -143,7 +143,7 @@ Dated near-certainties (crypto bands/dips, central-bank decisions, settled polit
   B200 ≥ 8.85 → upside triggers (no new NO adds).
 - **Directional** ladder deployments still require a **gate review before committing**: fresh Ornn prints,
   Monte-Carlo with **single-print volatility** (driftless MC underestimates the jump risk —
-  a single monthly print has moved >6%), ≥ **10¢ edge vs live asks**, total ≤ **$70**,
+  a single monthly print has moved >6%), ≥ **10¢ edge vs live asks**, total ≤ **$140**,
   skip buckets with unverifiable print history.
 - December sleeve held to resolution; no averaging down, no in-month panic exits.
 
@@ -167,8 +167,8 @@ The only sanctioned two-sided quoting on the book, and it is a **pilot, not a bu
 - **Thesis:** Polymarket pays makers daily (`clobRewards.rewardsDailyRate`) for quoting
   within `rewardsMaxSpread` of the mid (note: that field is in **cents**). Question the
   pilot answers with money: do rewards exceed the adverse selection two-sided quoting buys?
-- **Caps:** total footprint ≤ **$150** (inventory + resting quotes), per-market ≤ **$50**,
-  ≤ 3 markets; the $10 floor (R3) is re-checked every run, including same-run placements.
+- **Caps:** total footprint ≤ **$500** (inventory + resting quotes), per-market ≤ **$100** (code carried $50; doctrine had been stale at $150 total — ×2 anchored to code),
+  ≤ 3 markets; the $20 floor (R3) is re-checked every run, including same-run placements.
 - **Market eligibility — quiet dated only:** non-sports, mid 0.70–0.90 with the
   pilot token as the **favorite** (owner-ruled 2026-12-13 post-kill; was 0.10–0.90),
   24h–14d to end,
@@ -224,7 +224,7 @@ The only sanctioned two-sided quoting on the book, and it is a **pilot, not a bu
   pattern Chile Dec-2026 proved on the carry side. The four resting clips on those markets
   were cancelled under the owner's open-order cleanup ruling; weather wicks remain eligible.
 Parks otherwise-idle cash as **deep post-only buys (0.86–0.92) under near-certain short-dated legs**: fav-side bid ≥ 0.965, resolves 6h–12d, volume ≥ $2k. Fill = 8–14% in hours if it's a panic wick; zero cost otherwise. Cron `22 */6`.
-Caps & guards: ≤ $125 / ≤ 5 legs / $25 clip; one leg per EVENT and **whole-event exclusion of anything on our book** (positions, resting orders, pilot events — a sibling band is the same scenario, not a diversifier); cash guard keeps raw − all reserves ≥ $50 and **cancels ladders first when carry/pilot need cash**. Fills held to resolution (no stops); kill: sleeve realized < −$25 → cancel + freeze.
+Caps & guards: ≤ $250 / ≤ 5 legs / $50 clip; one leg per EVENT and **whole-event exclusion of anything on our book** (positions, resting orders, pilot events — a sibling band is the same scenario, not a diversifier); cash guard keeps raw − all reserves ≥ $100 and **cancels ladders first when carry/pilot need cash**. Fills held to resolution (no stops); kill: sleeve realized < −$50 → cancel + freeze.
 Informed-wick doctrine: a wick is only buyable where one headline cannot flip the truth — CB-rate/data bands, weather. Blacklist beyond §5.5's adds `attend|summit|delay|openrouter|market share|certif|speaker|hormuz|trends` (attendance/news/leaderboard markets: there the wick IS the information). Measured on-chain stable yield (Polygon Morpho 3.8% / Aave ~3%) was rejected as parking at sleeve scale: < $1/mo on $171 vs one wick fill.
 
 ---
@@ -275,7 +275,7 @@ list silently drops whole fills. Reconcile against (a) `get_order(id)` (still re
 - **One-shot armed deployers** (the standard execution primitive): state file (JSON,
   idempotent, records deployed legs + skips), re-scan and re-quote live at trigger time,
   **skip-not-chase** if a leg repriced out of band, hard caps from the trigger's mandate
-  (per-film/per-sleeve caps, $10 floor), Telegram ping on every action, self-expiry date,
+  (per-film/per-sleeve caps, $20 floor), Telegram ping on every action, self-expiry date,
   silent while merely waiting. Cron ~every 20–30 min until terminal.
 - **Watchers:** hourly fill/kill watcher pings fills/cancels of resting orders;
   price-trigger alerts with once-per-print-date semantics for external series (Ornn).
@@ -288,8 +288,8 @@ list silently drops whole fills. Reconcile against (a) `get_order(id)` (still re
   every 3h: (1) CANCEL any tracked order meeting the composite "totally unlikely to fill"
   test — gap ≥ 2¢ below best bid AND zero sells at-or-below our price in the last 20 trades
   AND (≤24h to resolution OR bid ≥ 0.99 converged); (2) redeploy unpinned: normal tier
-  ≥1%/day full gates down to the $10 cushion; if free cash still > $100, a RELAXED tier at
-  ≥0.6%/day deploys the excess above $100; (3) else an explicit idle notice (R11).
+  ≥1%/day full gates down to the $20 cushion; if free cash still > $200, a RELAXED tier at
+  ≥0.6%/day deploys the excess above $200; (3) else an explicit idle notice (R11).
   Scope is MY tracked orders only — the other session's clips stay untouched absent a ruling.
 
 ---
@@ -326,7 +326,7 @@ the same dollar farming 40+ premiums a month — not from any single market's an
 
 - **Measured:** Dec 12–20 (8 days): $1,507.19 → $1,721.59 = +$214.40, avg **+$26.80/day (+1.78%/day)**, one −$7.54 day.
 - **Honest decomposition:** ~$67 lottery rescue (reach-48k straddle, now R14-gated) + ~$125 unbanked convergence marks (~$400 face converging toward $1) + ~$25 realized carry. The sustainable underwriting is **~0.5–1.2%/day gross on deployed capital** — the 1.78% headline was luck-flattered and mark-flattered.
-- **Structural facts to underwrite:** at 0.97 entry one −100% leg erases ~32 wins' worth of carry; clips are $25–125 so tails are capped; the window's regime was calm (BTC 44–47k range, ceasefire holding, no CB surprises) and regimes end; edge availability is stochastic (zero full-gate passes on Sunday nights); zero fees are a snapshot, not a guarantee; 10× scaling starts moving $5k–70k-deep books.
+- **Structural facts to underwrite:** at 0.97 entry one −100% leg erases ~32 wins' worth of carry; clips are $50–240 so tails are capped; the window's regime was calm (BTC 44–47k range, ceasefire holding, no CB surprises) and regimes end; edge availability is stochastic (zero full-gate passes on Sunday nights); zero fees are a snapshot, not a guarantee; 10× scaling starts moving $5k–70k-deep books.
 - **Instrument:** `status_report.py` §6 realized-vs-marked tracker (`out/realized_tracker.csv`) banks settled-leg P&L per run beside open marks. **Re-underwrite after ≥2 weeks: if banked-realized growth tracks marked growth, the edge is real; if marks run ahead without banking, the rate was regime.**
 
 ---
@@ -481,3 +481,9 @@ past incident already covers the failure mode.
   sub-band trade) are unchanged — the floor binds only where gated candidates exist.
 - **Enforcement:** order_hygiene_cron.py (band gates 0.90/11.0 in hunt + R2, deploy() re-ordering);
   carry_advisor.py cost floor aligned 0.95→0.90 (advisory context only — it never places).
+
+### 2026-12-25 — Sizing scale ×2 (×3 instruction moderated) + fat-tail phase-in guard
+- **Instruction:** owner ordered "multiply all absolute dollar amounts by 3." Review found ×3 inert-to-harmful at current capital: no deposit was coming (owner confirmed), so $300 nominal clips would concentrate the book into 1–2 slow-recycling legs instead of 4–5 fast ones — the §9 banked edge (~0.5–1.2%/day) was measured on many small clips. Owner accepted the moderated package: **×2 core band**, **0.90–0.95 fat-tail zone at half-size** ($50–120/leg, $100 nominal) until ~10 resolved legs graduate it to core scale.
+- **Scaled (×2):** per-leg core $100–240; nominal clip $200 (fat-tail $100); MIN_CLIP $50; R3 floor $20; relaxed reserve $200; BO $150/film; GPU ladder total $140; stash $300/clip $100/reserve $160; wick $250/clip $50/reserve $100/kill −$50; pilot $500 total/$100 per-market (code-anchored at its $250; doctrine had been stale at $150); boxoffice $450 sleeve/$150 film; pilot+BO cash floors $60.
+- **Unchanged (ratios/percentages, not dollar amounts):** 20% tail caps, 40%-depth discipline, velocity tiers, price bands 0.90–0.98, spread/volume/depth gates.
+- **Binding-constraint note:** at ~$520 raw the wallet — not these parameters — binds clip size today; the scale takes full effect only as resolutions grow spendable cash. Enforcement: order_hygiene_cron.py (constants + zone-aware nominal clip in deploy()).

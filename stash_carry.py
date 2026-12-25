@@ -52,8 +52,8 @@ GAMMA = "https://gamma-api.polymarket.com"
 CLOB = "https://clob.polymarket.com"
 DATA = "https://data-api.polymarket.com"
 
-TOTAL_CAP = 150.0
-CLIP = 50.0
+TOTAL_CAP = 300.0   # ×2 owner 2026-12-25
+CLIP = 100.0     # ×2 owner 2026-12-25
 MAX_LEGS = 3
 MIN_HRS, MAX_HRS = 28 * 24, 91 * 24
 FAV_BID_MIN = 0.955          # fav-side best bid floor (certainty floor)
@@ -61,7 +61,7 @@ ASK_MAX = 0.985              # never pay more (min 1.5% gross to $1)
 SPREAD_MAX = 0.03
 MIN_VOL = 5000.0
 REQUOTE_BID = 0.945          # resting leg: fav bid below -> cancel (story moved)
-RESIDUAL_BUFFER = 80.0       # cash left after all reserves, working sleeves rank first
+RESIDUAL_BUFFER = 160.0  # ×2 owner 2026-12-25       # cash left after all reserves, working sleeves rank first
 KILL_REALIZED = -60.0
 
 QUIET_BLACKLIST = re.compile(

@@ -43,12 +43,12 @@ STATE = os.path.join(HERE, "wick_state.json")
 GAMMA = "https://gamma-api.polymarket.com"
 CLOB = "https://clob.polymarket.com"
 DATA = "https://data-api.polymarket.com"
-TOTAL_CAP = 125.0
-CLIP = 25.0
+TOTAL_CAP = 250.0   # ×2 owner 2026-12-25
+CLIP = 50.0      # ×2 owner 2026-12-25
 MAX_LEGS = 5
 LIKELY_BID = 0.965          # fav-side best bid => >=97%-likely
 WICK_LO, WICK_HI = 0.86, 0.92
-RESIDUAL_BUFFER = 50.0      # raw - all reserves after ours
+RESIDUAL_BUFFER = 100.0  # ×2 owner 2026-12-25      # raw - all reserves after ours
 KILL_REALIZED = -25.0
 MIN_HRS, MAX_HRS = 6, 12 * 24
 MIN_VOL = 2000.0
