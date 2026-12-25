@@ -237,6 +237,11 @@ def deploy(rows, budget, tag):
         clip = min(200.0, budget)  # nominal ×2; fat-tail zone capped below at R2
         t = r["tail"]
         room = 0.20 * total_val - tail_cost.get(t, 0.0)
+        # R15 (owner 2026-12-25): spike-scenario cap — exposure invalidated by one upward
+        # spike of the same underlying stays under ~10% of total portfolio value, stricter
+        # than the generic 20% tail cap. Crash-side/other tails keep the 20% cap.
+        if str(t).endswith("-spike"):
+            room = min(room, 0.10 * total_val - tail_cost.get(t, 0.0))
         if room < MIN_CLIP:
             note(f"[skip {tag}] {r['q'][:44]} — tail cap ({t} at {tail_cost.get(t,0.0):.0f}, room {room:.0f})")
             continue
