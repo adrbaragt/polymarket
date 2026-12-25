@@ -45,7 +45,7 @@ Two identities govern every decision:
 | R11 | **Idle is a position.** When cash frees (fill, resolution, redemption), hunt the same day. If nothing qualifies, say so explicitly and park; never force a sub-band trade. | Velocity mandate + anti-forcing. |
 | R12 | **Maker-order ops are FREE — never disqualify a trade on operational friction.** Placing, monitoring, and reconciling maker orders is automated (cron/code); there is no marginal labour cost. Pass / stay idle ONLY for: (a) no candidate that is both safe and +EV, (b) a risk-limit breach (tail, cap, correlation), (c) capital unavailable. Manage operational risk (ledger bugs, missed fills) with *process* — tests, on-chain reconciliation, invariants — never by refusing to trade. A small-but-safe +EV position is worth taking; "~$1 isn't worth the effort" is not a reason. | Owner-ruled 2026-12-13. Refines R11: "idle is a position" applies only when no safe/edge candidate exists or risk/capital blocks deployment — never when a qualifying candidate exists but looks like too much work for too little return. |
 | R13 | **Central-bank decision legs are EVENT RISK, not free carry.** A deciding committee can surprise even when the book prices ≥0.85 "certainty" — unlike a mechanical price print (crypto daily), which cannot. Enter a CB-decision ladder ONLY when the decision is consensus-locked by a fresh official signal (pre-announced decision, explicit guidance, or a fully published decision dataset); otherwise skip, or half-size at most. | Owner-ruled 2026-12-15 after Chile Dec-2026: YES @ 0.870 ("no change"), the Bank of Chile MOVED rates, leg resolved NO → −100% (−$6.54) in ~4 days. See §10. |
-| R14 | **No directional lottery legs in the carry book.** Carry entries are convergence legs only — near-certain side, entry bid 0.93–0.98, mechanical or already-known resolution. Low-probability directional bets (e.g., a reach-YES bought at 0.23) are lottery tickets: they belong only in a sanctioned directional sleeve (§5.3 review gate) or as an owner-ordered standalone bet on a separate ledger — never inside carry, never sized by carry caps, never benchmarked by carry P&L. Near-certain NO-side protection legs (reach-50k NO etc.) remain valid carry under the scenario caps. | Owner-ruled 2026-12-21 after the reach-48k straddle round-trip: its +$67.27 (+135%) spike win was the single largest contributor to a +14.2% week whose honest carry rate was ~+$15–25/day. A lucky fill is evidence of luck or adverse selection — never a benchmark. See §9 baseline + §10. |
+| R14 | **No directional lottery legs in the carry book.** Carry entries are convergence legs only — near-certain side, entry bid 0.90–0.98 *(floor amended 0.93→0.90, owner 2026-12-25)*, mechanical or already-known resolution. Low-probability directional bets (e.g., a reach-YES bought at 0.23) are lottery tickets: they belong only in a sanctioned directional sleeve (§5.3 review gate) or as an owner-ordered standalone bet on a separate ledger — never inside carry, never sized by carry caps, never benchmarked by carry P&L. Near-certain NO-side protection legs (reach-50k NO etc.) remain valid carry under the scenario caps. | Owner-ruled 2026-12-21 after the reach-48k straddle round-trip: its +$67.27 (+135%) spike win was the single largest contributor to a +14.2% week whose honest carry rate was ~+$15–25/day. A lucky fill is evidence of luck or adverse selection — never a benchmark. See §9 baseline + §10. |
 
 ---
 
@@ -74,8 +74,13 @@ Two identities govern every decision:
 A leg enters the candidate set only if **all** gates pass:
 
 1. **Side:** the near-certain side only — entry cost (worst-case maker fill price)
-   in **[0.93, 0.98]**. Never buy a cheap YES longshot (R6/stat §3).
-2. **Return band:** total gross return `(1−cost)/cost` between **1.5% and 4.5%**
+   in **[0.90, 0.98]** *(floor amended 0.93 → 0.90, owner ruling 2026-12-25: diversification
+   away from a 40% BTC concentration; opens GEO/OTHER/BO/GPU candidates at lower yield/day)*.
+   Never buy a cheap YES longshot (R6/stat §3).
+2. **Return band:** total gross return `(1−cost)/cost` between **1.5% and 11%**
+   *(cap raised 4.5→11 in tandem with the 0.90 floor, owner 2026-12-25 — the return at the
+   0.90 entry IS ~11.1%; under the old 5% cap the effective cost floor was 0.952 and the
+   widened price band would have been a no-op. Above 11% in ≤96h = suspect the certainty)*
    (advisor default scan 0.8–5%; below = not worth the tail; above = suspect the certainty).
 3. **Horizon:** resolves in **12–96 hours** with a committed date (R7). Rank by
    return/day, not total return.
@@ -106,6 +111,12 @@ Dated near-certainties (crypto bands/dips, central-bank decisions, settled polit
 - Sizing per leg: $50–120; total deployment = spendable − $10 floor.
 - **Correlation map is mandatory before a multi-leg fill:** e.g. BTC-spike NO + BTC-crash NO
   + ETH-rip NO = disjoint tails, OK; three legs that die on the same move = one big bet, NO.
+- **Redeploy allocation floor (owner ruling 2026-12-25):** each hygiene redeploy cycle gives
+  non-crypto tails first claim on budget — target ≥30% of the cycle's spend on the best
+  non-crypto gated candidates even at lower velocity, with GPU-tail (Ornn) legs queued
+  first. Purpose: break the BTC≈40% concentration that pure-velocity ranking produced
+  (§10, 2026-12-25). R11 still binds: the floor never forces a sub-band trade where no
+  candidate qualifies — thin/absent non-crypto supply simply lets crypto fill the rest.
 - Bands resolve at fixed hours (crypto dailies 17:00 UTC, weekly dips Mon 05:00 UTC):
   keep a **recycle calendar** — expected landing dates and amounts drive the next hunt.
 
@@ -123,9 +134,14 @@ Dated near-certainties (crypto bands/dips, central-bank decisions, settled polit
   recycle cadence.
 
 ### 5.3 GPU / Ornn-print sleeve (the ONLY sanctioned directional exposure)
-- Standing alerts instead of trades: B200 ≤ 8.30 → sell-NO alert; H200 ≥ 6.25 or
+- **RE-ARMED 2026-12-25 (owner ruling, lever b):** carry-classified Ornn-print legs (near-certain
+  side, §4 gates at the amended 0.90–0.98 band) re-enter the redeploy pool with queue priority
+  in hygiene cycles (§5.1 allocation floor). The alerts-only stance below is lifted for carry
+  entries; the 20% scenario tail cap still binds GPU adds. Rationale: the book's two best %-ons
+  (+249%, +458%) are H200 GPU legs and the Ornn books run deep.
+- Standing alerts (directional exposure, unchanged): B200 ≤ 8.30 → sell-NO alert; H200 ≥ 6.25 or
   B200 ≥ 8.85 → upside triggers (no new NO adds).
-- Ladder deployments require a **gate review before committing**: fresh Ornn prints,
+- **Directional** ladder deployments still require a **gate review before committing**: fresh Ornn prints,
   Monte-Carlo with **single-print volatility** (driftless MC underestimates the jump risk —
   a single monthly print has moved >6%), ≥ **10¢ edge vs live asks**, total ≤ **$70**,
   skip buckets with unverifiable print history.
@@ -447,3 +463,21 @@ past incident already covers the failure mode.
 - **Lesson:** a lucky fill is evidence of luck (or adverse selection) — never a benchmark.
   Carry is measured in **banked dollars**, not marks; the tracker is the instrument that keeps
   the two honest. Underwriting baseline: ~0.5–1.2%/day gross with fat left tails (§9).
+
+### 2026-12-25 — Owner diversification ruling: band floor 0.90, GPU sleeve re-armed, non-crypto allocation floor
+- **What prompted it:** owner asked why deployments were "exclusively BTC and ETH." Audit: the book
+  itself is diversified (6 tails; crypto ≈42% of marked value, BTC alone 40%), but *new money* kept
+  flowing to crypto dailies because the hunt ranks by velocity and only crypto reliably cleared every
+  gate at ≥1%/day. Concentration risk grows silently when the ranking metric, not the rules, decides
+  allocation. The barbell's crash/spike split manages moderate moves only.
+- **Ruling (owner, all three levers adopted):** (a) ≥30% of each redeploy cycle's budget goes to the
+  best *non-crypto* gated candidates even at lower velocity (§5.1 floor, enforced by deploy()
+  re-ordering GPU→non-crypto→crypto); (b) GPU/Ornn sleeve re-armed with queue priority (§5.3);
+  (c) entry band widened 0.93→0.90 (§4 gate 1, R14) **with the tot cap raised 5→11 in tandem** —
+  mechanical necessity: under the old 5% cap the effective cost floor was already 0.952 ((1−c)/c≤5%),
+  so a price-floor widening alone would have been a no-op.
+- **Trade-off accepted:** lower average win probability per leg (fat-tail entries at 0.90–0.95 pay
+  5–11% gross) in exchange for tail diversification. The velocity mandate and R11 (never force a
+  sub-band trade) are unchanged — the floor binds only where gated candidates exist.
+- **Enforcement:** order_hygiene_cron.py (band gates 0.90/11.0 in hunt + R2, deploy() re-ordering);
+  carry_advisor.py cost floor aligned 0.95→0.90 (advisory context only — it never places).

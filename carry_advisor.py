@@ -189,7 +189,7 @@ def scan(days, lo_ret, hi_ret, min_depth=40):
                 gross = (1 - cost) / cost
                 in_band = lo_ret <= gross <= hi_ret          # the user's 2-3% band
                 near = (0.004 <= gross < lo_ret) or (hi_ret < gross <= 0.10)
-                if cost < 0.95 or not (in_band or near):
+                if cost < 0.90 or not (in_band or near):   # cost floor aligned to amended band 0.93→0.90 (owner 2026-12-25, §4/§10); advisory context only
                     continue
                 label = "Yes" if side == "YES" else "No"   # outcomes are title-case
                 idx = outs.index(label) if label in outs else None

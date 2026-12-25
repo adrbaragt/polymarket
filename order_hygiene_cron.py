@@ -203,12 +203,15 @@ def hunt(vel_floor):
                 if not bids or not asks:
                     continue
                 bb, bd = bids[0]; ba = asks[0][0]
-                if not (0.93 <= bb <= 0.98):
+                if not (0.90 <= bb <= 0.98):   # band floor 0.93→0.90, owner ruling 2026-12-25 (§4/§10)
                     continue
                 tot = (1 - bb) / bb * 100; vel = tot / (hrs / 24); spr = ba - bb
                 if vel < vel_floor:
                     continue
-                if not (1.5 <= tot <= 5.0 and bd >= (40 if crypto else 100) and spr <= 0.02 and vol >= (20000 if crypto else 3000)):
+                if not (1.5 <= tot <= 11.0 and bd >= (40 if crypto else 100) and spr <= 0.02 and vol >= (20000 if crypto else 3000)):
+                    # tot cap 5.0→11.0 raised in tandem with the 0.90 floor (owner 2026-12-25):
+                    # the return at the 0.90 entry IS ~11.1%; without the tandem raise the widened
+                    # floor would be a no-op (tot<=5 binds cost >= 0.952 regardless). §4 gate 2.
                     continue
                 rows.append(dict(q=q[:56], slug=m.get("slug"), out=out, tok=tok, bb=bb, bd=bd,
                                  tot=round(tot, 2), hrs=round(hrs, 1), vel=round(vel, 2), tail=tail_of(q, out)))
@@ -218,6 +221,16 @@ def hunt(vel_floor):
 
 def deploy(rows, budget, tag):
     placed = []
+    # Owner ruling 2026-12-25 (levers a+b, §5.1/§5.3/§10): diversification re-ordering.
+    # GPU-tail (Ornn) legs queue FIRST, then remaining non-crypto by velocity, then
+    # crypto by velocity — giving non-crypto first claim on each cycle's budget
+    # (target >=30% per cycle where gated candidates exist). R11 still binds: the
+    # re-ordering never forces a sub-band trade; thin/absent nc candidates simply
+    # let crypto fill the remainder.
+    def _nc(r): return not str(r["tail"]).startswith(("BTC", "ETH"))
+    rows = (sorted([r for r in rows if r["tail"] == "GPU"], key=lambda r: -r["vel"])
+            + sorted([r for r in rows if _nc(r) and r["tail"] != "GPU"], key=lambda r: -r["vel"])
+            + sorted([r for r in rows if not _nc(r)], key=lambda r: -r["vel"]))
     for r in rows:
         if budget < MIN_CLIP:
             break
@@ -238,7 +251,7 @@ def deploy(rows, budget, tag):
         tot = (1 - bb) / bb * 100; spr = ba - bb
         hrs = r["hrs"]
         vel = tot / (hrs / 24)
-        if not (0.93 <= bb <= 0.98 and 1.5 <= tot <= 5.0 and spr <= 0.02 and bd >= 40 and vel >= (VEL_NORMAL if tag == "normal" else VEL_RELAXED)):
+        if not (0.90 <= bb <= 0.98 and 1.5 <= tot <= 11.0 and spr <= 0.02 and bd >= 40 and vel >= (VEL_NORMAL if tag == "normal" else VEL_RELAXED)):   # band floor 0.93→0.90 + tot cap 5→11 tandem (owner 2026-12-25, §4/§10)
             note(f"[skip {tag}] {r['q'][:44]} — R2 degraded")
             continue
         if any(str(o.get("asset_id")) == str(r["tok"]) for o in c.get_open_orders()):
