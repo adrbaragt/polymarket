@@ -32,6 +32,13 @@
    "kind": "deposit",
    "src": "mint(bridge)",
    "note": "matches activity-residual reconstruction to the cent"
+  },
+  {
+   "ts": "2026-12-25T05:49:00Z",
+   "amount": 2460.21,
+   "kind": "deposit",
+   "src": "mint(bridge)",
+   "note": "on-chain pUSD Transfer-verified (chain scan 12-25); owner had said no deposit coming \u2014 flagged for confirmation; capture series shows the +$2,460.20 jump 05:35\u219205:50"
   }
  ],
  "withdrawals": [
@@ -68,7 +75,12 @@
    "ts": "various",
    "amount": 5.3,
    "src": "REWARD/YIELD activity events (95 events)"
+  },
+  {
+   "ts": "2026-12-25T00:00:00Z",
+   "amount": 1.16,
+   "src": "0x2c2795ea295d5eb51f9121b728ed2ea4e936a709 (distributor)"
   }
  ],
- "validation": "Dec-24 deposit identical under both methods (on-chain Transfer log and cash-residual reconstruction); zero unexplained cash deltas Dec 12 onward."
+ "validation": "Dec-24 deposit identical under both methods; Dec-25 +$2,460.21 on-chain-verified and cent-matched to the 15-min capture residual; zero unexplained deltas."
 }

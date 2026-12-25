@@ -1,4 +1,14 @@
 [
-  {"date": "2026-12-24", "effective": "2026-12-24T05:53:00Z", "amount": 1181.77,
-   "note": "post-anchor deposits only (chart PnL anchored Dec 12); full historical ledger incl. pre-anchor deposits/withdrawals/yields in flows_ledger.json; on-chain-verified (pUSD Transfer logs) and residual-validated to the cent"}
+ {
+  "date": "2026-12-24",
+  "effective": "2026-12-24T05:53:00Z",
+  "amount": 1181.77,
+  "note": "post-anchor deposits only (chart PnL anchored Dec 12); full historical ledger incl. pre-anchor deposits/withdrawals/yields in flows_ledger.json; on-chain-verified (pUSD Transfer logs) and residual-validated to the cent"
+ },
+ {
+  "date": "2026-12-25",
+  "effective": "2026-12-25T05:49:00Z",
+  "amount": 2460.21,
+  "note": "on-chain pUSD Transfer-verified bridge-mint deposit; cent-matched to capture residual"
+ }
 ]
