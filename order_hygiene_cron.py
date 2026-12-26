@@ -42,6 +42,15 @@ UA = {"User-Agent": "Mozilla/5.0"}
 G = "https://gamma-api.polymarket.com"
 CLOB = "https://clob.polymarket.com"
 TRACKED = "/tmp/opencode/tracked_orders.json"
+# OWNER RULING 2026-12-26 (wick exemption): sleeve-owned resting bids are protected from the
+# composite cancel test — deep-and-dead parking IS the §5.7 design. Token-attributed via
+# wick_state.json (covers re-placements: same token, fresh order id). Load failures degrade
+# to an empty protection set (test then behaves exactly as before — fail-safe toward status quo).
+WICK_STATE = os.path.join(HERE, "wick_state.json")
+try:
+    WICK_TOKENS = {str(_l.get("token")) for _l in json.load(open(WICK_STATE)).get("legs", []) if _l.get("token")}
+except Exception:
+    WICK_TOKENS = set()
 NOW = datetime.datetime.now(datetime.timezone.utc)
 DRY = "--dry-run" in sys.argv
 CUSHION = 20.0             # ×2 owner 2026-12-25 (×3 moderated: no deposit)
@@ -165,6 +174,13 @@ for o in oo:
         flow = sum(1 for t in rows if t.get("side") == "SELL" and float(t.get("price") or 0) <= px + 0.002)
     if side == "SELL":
         note(f"[order-sell] {label[:40]:40s} px {px} bid {bb} flow {flow}/20 hrs {hrs if hrs is not None else '?'} (wallet-owned, scan-only)")
+        continue
+    if tok in WICK_TOKENS:
+        # trigger incident: 19:25Z tick cancelled the SpaceX-IPO wick clip ($49.96) on a
+        # converged zero-flow book — mechanical test cannot distinguish dead carry from a
+        # deliberately parked panic bid. Owner ruling: exempt. Panic fills generate flow,
+        # which independently protects live wick orders from this test anyway.
+        note(f"[wick-exempt] {label[:44]:44s} px {px} bid {bb} gap {(bb - px) * 100:.1f}c — sleeve-parked bid, exempt from cancel test (owner ruling 2026-12-26)")
         continue
     gap = bb - px
     converged = bb >= 0.99
