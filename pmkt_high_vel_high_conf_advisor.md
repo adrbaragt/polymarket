@@ -124,6 +124,15 @@ Dated near-certainties (crypto bands/dips, central-bank decisions, settled polit
   reach-NO stack is capped at ~10% of the book; spot sitting 4% under a strike makes that cap
   the binding constraint precisely because the rally probability is live. Crash-side legs keep
   the 20% cap (asymmetric by owner choice — the spike cluster was the observed concentration).
+- **Residual carry tier (owner policy 2026-12-26):** when the engine finds 0 candidates two
+  consecutive cycles (structural lull — holiday air-pocket, post-resolution quiet), up to $500
+  of persistent unpinned may enter the slowest band-legal high-certainty legs (mark ≥97%, §4
+  gates) at the touch, maker-side. These dollars are judged against **0% parked**, not engine
+  velocity: the velocity mandate governs redeployment, not idle-capital utilization (R11's
+  "park" refines to "park in a +EV slow carry when nothing qualifies"). Recall provision: sell
+  the slowest residual leg if a ≥1%/day candidate would otherwise go unfunded (deep books make
+  recall ≈ breakeven minus spread). Tail caps still bind; residual orders are labeled RESIDUAL
+  in the tracked registry and are excluded from velocity-tier hunts.
 - Bands resolve at fixed hours (crypto dailies 17:00 UTC, weekly dips Mon 05:00 UTC):
   keep a **recycle calendar** — expected landing dates and amounts drive the next hunt.
 
@@ -585,3 +594,10 @@ past incident already covers the failure mode.
 - **Result:** stack ≈ $523.3 marked = **9.50% < 10%** ✓. Realized +$4.06 vs the 0.954 cost; position 314.8 → 210.8 sh. Bid depth absorbed the sale (600→496 sh).
 - **Residual note:** the ≥55k-Dec-31 NO ($69.88) sits on the DIRECTIONAL ledger (R14) and is outside the carry cap by design; total rally exposure incl. it ≈ $593 (10.8%) — flagged, not counted against R15.
 - **Bookkeeping:** the partial sale is a manual trim; the §9 realized tracker books fully-settled legs, so the +$4.06 rides in cash until the leg settles Jan-1 (no double-count risk).
+
+### 2026-12-26 — Residual carry tier adopted (owner: "what if I can never put the entirety of the unpinned to work?")
+- **The challenge to the prior stand-down:** the January GPU touch-level ladder was rejected on velocity (0.078%/day) and §5.4 H\* (2.9d vs 36.8d hold) — measured against the engine's *next candidate*. Owner's counter: structural lulls are real (the 08:01 and 08:17 hunts both found zero candidates), and for capital that can never find engine work the comparison is against **0% parked**, where a slow high-certainty carry is +EV.
+- **Math codified:** $500 at touch (0.981–0.982, ~98% marks) = expected **+$5.41 / 36.8d (+1.08%)** vs $0 parked; tail −$500 at ~1.75% (GPU print spike). The velocity mandate is refined, not broken: it governs engine redeployment, not idle-capital utilization. §5.1 now carries the residual-tier bullet.
+- **Execution:** $501 across three *distinct* January GPU NO events — B200 <$11 (170.1 sh @0.982), B300 <$14.50 (170.2 sh @0.981), H100 <$3.70 (170.1 sh @0.982). One-leg-per-event (§5.7 principle): B300's $14.50/$15.00 brackets are one index, so one bracket only. GPU tail → ~$1,088 = **19.7% < 20%** cap.
+- **Fill caveat (honest):** converging legs fill only as sellers come — B300's book is deep (3,190 sh bid, fills readily); B200 (29 sh) and H100 (22 sh) are thin, so those orders may rest a while. "Deployed" ≠ "earning" on day one; that's accepted for GTC residual.
+- **Recall provision:** if a ≥1%/day candidate would otherwise go unfunded, the slowest residual leg is sold (deep books ⇒ ~breakeven minus spread). Dry powder after deployment: ~$90 — thin; the conservative $375 variant (3×$125) remains available if the owner prefers more powder.
