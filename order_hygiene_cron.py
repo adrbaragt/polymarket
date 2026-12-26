@@ -23,7 +23,10 @@ Pipeline per run:
      (Owner 2026-12-25 chat ruling: both floors lowered to 0.5%/day — idle-capital
      mandate; tiers converged, machinery kept for future splits.)
  5. Else: explicit idle notice (R11 — idle is a position).
- 6. Telegram on every action; restart carry monitor so tracked changes propagate.
+ 6. Telegram discipline (owner ruling 2026-12-26): cancels + deploys always notify; idle
+     notices throttled (first after activity, then <=1 per 12h, state in hygiene_state.json);
+     every message carries the post-run cash state (pinned · unpinned · raw).
+     Restart carry monitor so tracked changes propagate.
 Cancel authority covers the whole wallet (owner-ruled 2026-12-26); every cancel names its
 actor in the Telegram so cross-session attribution stays visible.
 """
@@ -94,6 +97,30 @@ def excl(q):
     return bool(SPORTS.search(q) or R6.search(q) or WEATHER.search(q) or CHURN.search(q) or CB.search(q))
 
 c, funder = rp.client()
+
+# --- owner ruling 2026-12-26: cash state in every Telegram + idle-notice throttle ---
+STATE = "/tmp/opencode/hygiene_state.json"
+def load_state():
+    try:
+        return json.load(open(STATE))
+    except Exception:
+        return {}
+def save_state(st):
+    try:
+        json.dump(st, open(STATE, "w"))
+    except Exception:
+        pass
+def cash_line():
+    """Post-message cash state: pinned + unpinned (raw) for Telegram noise ruling."""
+    try:
+        r2 = int(c.get_balance_allowance(BalanceAllowanceParams(asset_type=AssetType.COLLATERAL))["balance"]) / 1e6
+        oo3 = c.get_open_orders()
+        p3 = sum((float(o["original_size"]) - float(o.get("size_matched") or 0)) * float(o["price"])
+                 for o in oo3 if o.get("side") == "BUY")
+        return f"cash after run: pinned ${p3:,.2f} · unpinned ${r2 - p3:,.2f} (raw ${r2:,.2f})"
+    except Exception:
+        return ""
+
 log = []
 def note(msg):
     log.append(msg); print(msg, flush=True)
@@ -149,7 +176,7 @@ for o in oo:
 if cancels and not DRY:
     c.cancel_orders([x[0] for x in cancels]); time.sleep(2)
     rp.telegram("🧹 Order-hygiene cron: cancelled " + "; ".join(f"{l[:34]} (${v:.2f})" for _, _, l, v in cancels)
-                + f" — fill probability too low (gap>=2c, zero flow, short/converged). Redeploying the pool.")
+                + f" — fill probability too low (gap>=2c, zero flow, short/converged). Redeploying the pool. {cash_line()}")
 elif cancels:
     note(f"[dry-run] would cancel {len(cancels)} order(s): " + "; ".join(l[:34] for _, _, l, _ in cancels))
 # rebuild tracked to resting-only
@@ -336,7 +363,7 @@ if budget_normal >= MIN_CLIP:
                 held_slugs.add(str(d.get("slug")))
     if placed_normal and not DRY:
         rp.telegram(f"🟢 Order-hygiene cron DEPLOY (normal tier >={VEL_NORMAL}%/day): " +
-                    "; ".join(f"{q[:34]} {s} sh @ {p} ({v:.2f}%/d)" for q, s, p, v, _ in placed_normal) + ". Maker post-only.")
+                    "; ".join(f"{q[:34]} {s} sh @ {p} ({v:.2f}%/d)" for q, s, p, v, _ in placed_normal) + f". Maker post-only. {cash_line()}")
 # recompute free cash after normal-tier placements for the relaxed tier
 pin2 = sum((float(o["original_size"]) - float(o.get("size_matched") or 0)) * float(o["price"])
            for o in c.get_open_orders() if o.get("side") == "BUY")
@@ -349,13 +376,27 @@ if budget >= MIN_CLIP:
     placed2 = deploy(rows, budget, "relaxed")
     if placed2 and not DRY:
         rp.telegram(f"🟡 Order-hygiene cron DEPLOY (RELAXED tier >={VEL_RELAXED}%/day, excess above ${RELAX_RESERVE:.0f}): " +
-                    "; ".join(f"{q[:34]} {s} sh @ {p} ({v:.2f}%/d)" for q, s, p, v, _ in placed2) + ". Maker post-only.")
+                    "; ".join(f"{q[:34]} {s} sh @ {p} ({v:.2f}%/d)" for q, s, p, v, _ in placed2) + f". Maker post-only. {cash_line()}")
 n_placed = len(placed_normal) + (len(placed2) if "placed2" in dir() else 0)
-if not DRY and n_placed == 0 and (budget_normal >= MIN_CLIP or budget >= MIN_CLIP):
-    # R11: deployable cash existed but nothing qualified — say so explicitly and park
-    rp.telegram(f"ℹ️ Order-hygiene cron: nothing qualifies to deploy (unpinned {unpinned:,.2f}; "
-                f"normal hunt {globals().get('n_normal_cands', 0)} cands, relaxed {globals().get('n_relaxed_cands', 0)} cands — "
-                f"gates/tail-caps/R2 blocked). Parked; idle is a position (R11).")
+# owner ruling 2026-12-26 (noise reduction): idle notices throttled — the first idle after
+# activity always notifies; consecutive idles at most 1 per 12h. State in hygiene_state.json.
+st = load_state()
+_now = time.time()
+if cancels or n_placed > 0:
+    st["last_activity"] = _now
+if not DRY and n_placed == 0 and not cancels and (budget_normal >= MIN_CLIP or budget >= MIN_CLIP):
+    _last_idle = float(st.get("last_idle_notice", 0))
+    if _now - _last_idle >= 12 * 3600 or _last_idle < float(st.get("last_activity", 0)):
+        # R11: deployable cash existed but nothing qualified — say so explicitly and park
+        rp.telegram(f"ℹ️ Order-hygiene cron: nothing qualifies to deploy "
+                    f"(normal hunt {globals().get('n_normal_cands', 0)} cands, relaxed {globals().get('n_relaxed_cands', 0)} cands — "
+                    f"gates/tail-caps/R2 blocked). Parked; idle is a position (R11). {cash_line()}")
+        st["last_idle_notice"] = _now
+    else:
+        note(f"[idle — telegram suppressed: last notice {_now - _last_idle:.0f}s ago; "
+             f"next eligible in {12 * 3600 - (_now - _last_idle):.0f}s]")
+if not DRY:
+    save_state(st)
 
 # ---------------------------------------------------------------- 5. monitor sync
 if not DRY:
