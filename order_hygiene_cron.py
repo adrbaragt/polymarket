@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
 """order_hygiene_cron.py — 3-hourly order-hygiene + redeploy cron (owner-ruled 2026-12-21).
 
-Runs at 00/03/06/09/12/15/18/21 UTC (cron `0 */3 * * *`).
+Runs at :10 past every third hour (cron `10 */3 * * *` -> 00:10/03:10/.../21:10 UTC).
 
 Pipeline per run:
- 1. CANCEL TEST (my tracked orders only): cancel an open BUY order iff
+ 1. CANCEL TEST (WALLET-WIDE per owner ruling 2026-12-26 — full-wallet ownership; labels
+    fall back to the market question): cancel an open BUY order iff
       gap >= 2c below best bid  AND  zero sells at-or-below our price in last 20 trades
       AND  (<=24h to resolution OR best bid >= 0.99).
+    SELL-side orders are scanned and reported but never auto-cancelled (trim
+    ladders keep their optionality; a sell-side test needs its own convergence logic).
  2. Rebuild tracked set to resting-only.
   3. NORMAL hunt: full gates (owner rulings 2026-12-25: cost band 0.90-0.98, tot 1.5-11%,
      depth, spr<=2c, vol) AND velocity >= VEL_NORMAL, 12-96h window, R5/R6/weather/churn +
      CB-R13 exclusions, crypto legs exclude BTC/ETH assets (owner ruling 2026-12-25: alts
-     only), no stacking on held markets, scenario tail cap 20% (spike-side 10% per R15).
+     only), no stacking on held markets, scenario tail cap 20% (spike-side 10% per R15),
+     clip <= 40% of visible book notional (codified 2026-12-26).
      Deploy down to the CUSHION reserve (MIN_CLIP -> $0 per owner 2nd ruling).
   4. If nothing qualifies AND unpinned > RELAX_RESERVE: RELAXED tier — same gates but
      velocity floor VEL_RELAXED; deploy only the excess above RELAX_RESERVE.
@@ -19,7 +23,8 @@ Pipeline per run:
      mandate; tiers converged, machinery kept for future splits.)
  5. Else: explicit idle notice (R11 — idle is a position).
  6. Telegram on every action; restart carry monitor so tracked changes propagate.
-Read-only except cancels/places; never touches other-session orders.
+Cancel authority covers the whole wallet (owner-ruled 2026-12-26); every cancel names its
+actor in the Telegram so cross-session attribution stays visible.
 """
 import json, sys, os, re, time, datetime, urllib.request, urllib.parse
 sys.path.insert(0, "/home/hermes/.local/lib/python3.12/site-packages")
@@ -290,6 +295,9 @@ def deploy(rows, budget, tag):
         # owner 2026-12-25: fat-tail zone (0.90–0.95) half-size phase-in — nominal $100
         # vs core $200 until ~10 resolved legs in the zone graduate it (§5.1/§10).
         clip = min(clip, 200.0 if bb >= 0.95 else 100.0)
+        # clip discipline (doctrine + manual practice, codified 2026-12-26): a clip never
+        # exceeds 40% of visible book notional at our price — thin books get thin clips.
+        clip = min(clip, 0.40 * bd * bb)
         shares = round(clip / bb, 1)
         if DRY:
             note(f"[dry-run {tag}] would place {r['q'][:48]} {shares} sh @ {bb} (${clip:.2f}, {vel:.2f}%/d)")
