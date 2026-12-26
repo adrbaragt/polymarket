@@ -1,16 +1,26 @@
 {
  "seeded_at": "2026-12-21T01:38:16.162974+00:00",
- "cumulative_banked": 47.579399999999985,
+ "cumulative_banked": 51.15439999999998,
  "snapshot": {
   "867405413848573796919300789858492007520158317793435004954930074387335872513": {
    "q": "Will Bitcoin reach $56,000 December 21-27?",
    "outcome": "No",
    "oi": 1,
-   "sz": 314.7999,
-   "entry_cost": 302.5231,
-   "realized": 0.0,
-   "cur_val": 310.5501,
+   "sz": 210.7999,
+   "entry_cost": 202.579,
+   "realized": 3.3208,
+   "cur_val": 210.0621,
    "slug": "will-bitcoin-reach-56k-december-21-27-2026"
+  },
+  "601796567223831923399603616828338183995103519358313687868571039644457631745": {
+   "q": "Will the price of Bitcoin be above $52,000 o",
+   "outcome": "No",
+   "oi": 1,
+   "sz": 174.09,
+   "entry_cost": 168.5664,
+   "realized": 0.0,
+   "cur_val": 174.0029,
+   "slug": "bitcoin-above-52k-on-december-26-2026"
   },
   "10692678541556664208626045903196366532721240569792869134483048218329347578282": {
    "q": "Israel x Iran ceasefire continues through De",
@@ -19,8 +29,18 @@
    "sz": 133.4999,
    "entry_cost": 127.8809,
    "realized": 0.0,
-   "cur_val": 128.3602,
+   "cur_val": 129.4282,
    "slug": "israel-x-iran-ceasefire-continues-through-december-28"
+  },
+  "55782999195478978645683058282751482473275270795090145277907596121415418369349": {
+   "q": "US strike on Cuba by December 31?",
+   "outcome": "No",
+   "oi": 1,
+   "sz": 150.0,
+   "entry_cost": 132.45,
+   "realized": 0.0,
+   "cur_val": 123.375,
+   "slug": "us-strike-on-cuba-by-december-31"
   },
   "522001255923784154784627150222149816390275398821774476950239499267367501825": {
    "q": "Will Bitcoin dip to $42,000 December 21-27?",
@@ -29,28 +49,18 @@
    "sz": 124.2,
    "entry_cost": 119.272,
    "realized": 0.0,
-   "cur_val": 122.6475,
+   "cur_val": 123.2064,
    "slug": "will-bitcoin-dip-to-42k-december-21-27-2026"
   },
-  "18749536858144770045560117403383119270499067433859547102503612383310256771387": {
-   "q": "US x Iran effective ceasefire continues thro",
+  "6168077695714812027172827832072093649357941768934938522147644010420103426151": {
+   "q": "Will Xiaomi have the best Chinese AI model a",
    "outcome": "Yes",
    "oi": 0,
-   "sz": 103.5,
-   "entry_cost": 99.981,
+   "sz": 120.0,
+   "entry_cost": 108.0,
    "realized": 0.0,
-   "cur_val": 101.4817,
-   "slug": "us-x-iran-effective-ceasefire-continues-through-december-25-20261130"
-  },
-  "697739148536815983356297294379065924517304531218507202448827055855756115969": {
-   "q": "Will Bitcoin dip to $44,000 December 21-27?",
-   "outcome": "No",
-   "oi": 1,
-   "sz": 104.4,
-   "entry_cost": 100.0152,
-   "realized": 0.0,
-   "cur_val": 100.9026,
-   "slug": "will-bitcoin-dip-to-44k-december-21-27-2026"
+   "cur_val": 111.6,
+   "slug": "will-xiaomi-have-the-best-chinese-ai-model-at-the-end-of-december-2026"
   },
   "666706171369867848933819131602398342963633289378139791516569106318725480448": {
    "q": "Will the price of Bitcoin be above $48,000 o",
@@ -59,8 +69,58 @@
    "sz": 109.9,
    "entry_cost": 100.009,
    "realized": 0.0,
-   "cur_val": 99.4595,
+   "cur_val": 109.845,
    "slug": "bitcoin-above-48k-on-december-26-2026"
+  },
+  "1144709426115538342477821856113382616872280864116448214556316341510365776384": {
+   "q": "Will \"Raising The Cannons: Season 1\" be the ",
+   "outcome": "Yes",
+   "oi": 0,
+   "sz": 109.9,
+   "entry_cost": 100.009,
+   "realized": 0.0,
+   "cur_val": 106.9327,
+   "slug": "will-raising-the-cannons-season-1-be-the-top-us-netflix-show-this-week-20261229"
+  },
+  "2218200058451425797420751740423937753586062660731875865052433825867698812929": {
+   "q": "Will \"Avengers: Doomsday\" gross at least $14",
+   "outcome": "No",
+   "oi": 1,
+   "sz": 106.4,
+   "entry_cost": 100.016,
+   "realized": 0.0,
+   "cur_val": 104.6444,
+   "slug": "avengers-doomsday-2nd-weekend-box-office-threshold-56"
+  },
+  "18749536858144770045560117403383119270499067433859547102503612383310256771387": {
+   "q": "US x Iran effective ceasefire continues thro",
+   "outcome": "Yes",
+   "oi": 0,
+   "sz": 103.5,
+   "entry_cost": 99.981,
+   "realized": 0.0,
+   "cur_val": 102.879,
+   "slug": "us-x-iran-effective-ceasefire-continues-through-december-25-20261130"
+  },
+  "73517211377730235199259977065559056736272856305856210813973268932043757126012": {
+   "q": "AI lab announces twin prime conjecture solut",
+   "outcome": "No",
+   "oi": 1,
+   "sz": 108.5,
+   "entry_cost": 100.037,
+   "realized": 0.0,
+   "cur_val": 102.7495,
+   "slug": "will-ai-solve-the-twin-prime-conjecture-in-2026"
+  },
+  "697739148536815983356297294379065924517304531218507202448827055855756115969": {
+   "q": "Will Bitcoin dip to $44,000 December 21-27?",
+   "outcome": "No",
+   "oi": 1,
+   "sz": 104.4,
+   "entry_cost": 100.0152,
+   "realized": 0.0,
+   "cur_val": 102.6774,
+   "slug": "will-bitcoin-dip-to-44k-december-21-27-2026"
   },
   "690917633853067146068013212588811065636952445499656688638238555782965624833": {
    "q": "Will Bitcoin reach $54,000 December 21-27?",
@@ -69,7 +129,7 @@
    "sz": 103.9,
    "entry_cost": 98.1206,
    "realized": 0.0,
-   "cur_val": 99.1206,
+   "cur_val": 102.5493,
    "slug": "will-bitcoin-reach-54k-december-21-27-2026"
   },
   "781348225469196986397606844139173534330689864405590508607852413132262604801": {
@@ -79,18 +139,58 @@
    "sz": 108.7,
    "entry_cost": 100.004,
    "realized": 0.0,
-   "cur_val": 98.3735,
+   "cur_val": 102.2323,
    "slug": "will-bitcoin-dip-to-46k-december-21-27-2026"
   },
-  "61566844731819683208466968930436633401502574830301062705111003458240892864348": {
-   "q": "Israel x Iran ceasefire continues through De",
+  "103460082761904325523284509476370287154878223710182699472891838822157354876023": {
+   "q": "AI lab announces odd perfect number solution",
+   "outcome": "No",
+   "oi": 1,
+   "sz": 106.7,
+   "entry_cost": 99.9779,
+   "realized": 0.0,
+   "cur_val": 101.9518,
+   "slug": "will-ai-solve-the-odd-perfect-number-problem-in-2026"
+  },
+  "55021988917924481043518007211446871274659907904193052903340081599743852791196": {
+   "q": "AI lab announces Yang-Mills solution in 2026",
+   "outcome": "No",
+   "oi": 1,
+   "sz": 106.0,
+   "entry_cost": 99.958,
+   "realized": 0.0,
+   "cur_val": 101.76,
+   "slug": "will-ai-solve-yang-mills-in-2026"
+  },
+  "736792059503466737461471136210038518103164637605141881750020363149683720192": {
+   "q": "Will the price of Bitcoin be above $46,000 o",
    "outcome": "Yes",
    "oi": 0,
-   "sz": 97.6,
-   "entry_cost": 95.3552,
+   "sz": 102.9982,
+   "entry_cost": 100.0113,
    "realized": 0.0,
-   "cur_val": 97.0144,
-   "slug": "israel-x-iran-ceasefire-continues-through-december-25"
+   "cur_val": 101.6078,
+   "slug": "bitcoin-above-46k-on-december-27-2026"
+  },
+  "491170810303351260287716780535938229568610730107058634797211774239859802113": {
+   "q": "Will XRP dip to $0.60 in December?",
+   "outcome": "No",
+   "oi": 1,
+   "sz": 105.3,
+   "entry_cost": 100.035,
+   "realized": 0.0,
+   "cur_val": 101.2986,
+   "slug": "will-xrp-dip-to-0pt6-in-december-2026"
+  },
+  "104615125439480486948078795653699644998674552482803298100792732951599825297185": {
+   "q": "AI lab announces P vs NP solution in 2026?",
+   "outcome": "No",
+   "oi": 1,
+   "sz": 101.7,
+   "entry_cost": 99.9711,
+   "realized": 0.0,
+   "cur_val": 99.9202,
+   "slug": "will-ai-solve-p-versus-np-in-2026"
   },
   "33676235249742435565729532483122262800369378774892710387888607855248244773045": {
    "q": "US-Iran Final Nuclear Deal by December 31, 2",
@@ -99,8 +199,18 @@
    "sz": 96.8085,
    "entry_cost": 90.9999,
    "realized": 0.0,
-   "cur_val": 96.4696,
+   "cur_val": 96.5664,
    "slug": "us-iran-final-nuclear-deal-by-december-31-2026-191"
+  },
+  "76326875711147697076353707331532227929486722415800396469798548611383212234361": {
+   "q": "NATO x Russia military clash by December 31,",
+   "outcome": "No",
+   "oi": 1,
+   "sz": 100.0,
+   "entry_cost": 94.3,
+   "realized": 0.0,
+   "cur_val": 95.5,
+   "slug": "nato-x-russia-military-clash-by-december-31-2026-244-538-582"
   },
   "19436667452351897669739565884931351453429893965166224489399167885678976570550": {
    "q": "Will Christopher Luxon be the next Prime Min",
@@ -109,7 +219,7 @@
    "sz": 98.2942,
    "entry_cost": 75.6939,
    "realized": 29.4995,
-   "cur_val": 90.9222,
+   "cur_val": 92.8881,
    "slug": "will-christopher-luxon-be-the-next-prime-minister-of-new-zealand-after-the-2026-elections-718"
   },
   "41627069532765024932397929593787104643607643990909943637518160293545488558553": {
@@ -119,28 +229,8 @@
    "sz": 100.0,
    "entry_cost": 78.0,
    "realized": 0.0,
-   "cur_val": 88.0,
+   "cur_val": 90.5,
    "slug": "us-x-iran-effective-ceasefire-continues-through-december-31-20261130"
-  },
-  "601796567223831923399603616828338183995103519358313687868571039644457631745": {
-   "q": "Will the price of Bitcoin be above $52,000 o",
-   "outcome": "No",
-   "oi": 1,
-   "sz": 78.09,
-   "entry_cost": 74.9664,
-   "realized": 0.0,
-   "cur_val": 76.3329,
-   "slug": "bitcoin-above-52k-on-december-26-2026"
-  },
-  "28161183422242370392388296744035422249088647252796713903067039294971789722479": {
-   "q": "Will Spider-Man: Brand New Day be the top gr",
-   "outcome": "Yes",
-   "oi": 0,
-   "sz": 70.0,
-   "entry_cost": 67.06,
-   "realized": 0.0,
-   "cur_val": 69.545,
-   "slug": "will-spider-man-brand-new-day-be-the-top-grossing-movie-of-2026"
   },
   "94586320697265937650127528050007810529599879638787434137846003326158065021786": {
    "q": "Will Bitcoin reach $55,000 by December 31, 2",
@@ -149,8 +239,18 @@
    "sz": 79.9999,
    "entry_cost": 71.4399,
    "realized": 0.0,
-   "cur_val": 68.9999,
+   "cur_val": 70.5199,
    "slug": "will-bitcoin-reach-55000-by-december-31-2026-from-december-9"
+  },
+  "28161183422242370392388296744035422249088647252796713903067039294971789722479": {
+   "q": "Will Spider-Man: Brand New Day be the top gr",
+   "outcome": "Yes",
+   "oi": 0,
+   "sz": 70.0,
+   "entry_cost": 67.06,
+   "realized": 0.0,
+   "cur_val": 69.72,
+   "slug": "will-spider-man-brand-new-day-be-the-top-grossing-movie-of-2026"
   },
   "101106027123457230511923560603100933782439732335133293995646065340833826927163": {
    "q": "Will Anthropic have the best AI model at the",
@@ -159,7 +259,7 @@
    "sz": 56.2,
    "entry_cost": 50.018,
    "realized": 0.0,
-   "cur_val": 55.6661,
+   "cur_val": 55.3851,
    "slug": "will-anthropic-have-the-best-ai-model-at-the-end-of-december-2026"
   },
   "958614301233754260083523841151889077279735369203089369219570400127036162305": {
@@ -169,7 +269,7 @@
    "sz": 51.2,
    "entry_cost": 50.0224,
    "realized": 0.0,
-   "cur_val": 50.4064,
+   "cur_val": 50.3296,
    "slug": "will-alphabet-be-the-largest-company-in-the-world-by-market-cap-on-january-31-2027"
   },
   "38427187039087275831933800466434320467406541286363861727350171951133298863067": {
@@ -181,16 +281,6 @@
    "realized": 0.0,
    "cur_val": 50.2094,
    "slug": "will-2026-be-the-second-hottest-year-on-record"
-  },
-  "1350003706330785877577542588107538106107651142358788956744029316590518403073": {
-   "q": "Will Dario Amodei be TIME's CEO of the Year ",
-   "outcome": "No",
-   "oi": 1,
-   "sz": 50.8,
-   "entry_cost": 49.9872,
-   "realized": 0.0,
-   "cur_val": 50.165,
-   "slug": "will-dario-amodei-be-times-ceo-of-the-year-for-2026"
   },
   "37129878715192463183546746170683104464744352949491049234166691141267215914994": {
    "q": "Will the average Ornn B300 rental price in J",
@@ -209,7 +299,7 @@
    "sz": 51.0,
    "entry_cost": 49.98,
    "realized": 0.0,
-   "cur_val": 50.0565,
+   "cur_val": 50.1075,
    "slug": "will-2026-be-the-hottest-year-on-record"
   },
   "35577710157528567438999211199322680985208957820247308592744608171002598742725": {
@@ -219,8 +309,18 @@
    "sz": 51.0,
    "entry_cost": 49.98,
    "realized": 0.0,
-   "cur_val": 50.0565,
+   "cur_val": 50.1075,
    "slug": "h100-average-rental-price-in-january-2027-above-3pt70"
+  },
+  "1350003706330785877577542588107538106107651142358788956744029316590518403073": {
+   "q": "Will Dario Amodei be TIME's CEO of the Year ",
+   "outcome": "No",
+   "oi": 1,
+   "sz": 50.8,
+   "entry_cost": 49.9872,
+   "realized": 0.0,
+   "cur_val": 50.038,
+   "slug": "will-dario-amodei-be-times-ceo-of-the-year-for-2026"
   },
   "43510765934920503028861528143483820528662145687889402950843586150439432152956": {
    "q": "Will the average Ornn B200 rental price in F",
@@ -239,7 +339,7 @@
    "sz": 46.0,
    "entry_cost": 44.988,
    "realized": 0.0,
-   "cur_val": 45.149,
+   "cur_val": 45.195,
    "slug": "b300-average-rental-price-in-january-2027-above-15pt00"
   },
   "731739880810798651626803603136685764908527762018952928142006095153891115009": {
@@ -249,7 +349,7 @@
    "sz": 44.0,
    "entry_cost": 42.68,
    "realized": 0.0,
-   "cur_val": 43.648,
+   "cur_val": 43.978,
    "slug": "ethereum-above-1700-on-december-26-2026"
   },
   "112892239598128139099821968815818842508045174179855884698186017843277875260289": {
@@ -269,28 +369,18 @@
    "sz": 40.0,
    "entry_cost": 39.04,
    "realized": 0.0,
-   "cur_val": 39.86,
+   "cur_val": 39.98,
    "slug": "bitcoin-above-54k-on-december-26-2026"
   },
-  "104736107446973680379869810611550788533753875774400132114626631079726083611500": {
-   "q": "US x Iran effective ceasefire continues thro",
+  "72725505943040872363749843429132807423256713513781838247043992741593394044141": {
+   "q": "Will there be at least 9500 measles cases in",
    "outcome": "Yes",
    "oi": 0,
-   "sz": 37.2,
-   "entry_cost": 34.968,
+   "sz": 40.0303,
+   "entry_cost": 38.7093,
    "realized": 0.0,
-   "cur_val": 36.8838,
-   "slug": "us-x-iran-effective-ceasefire-continues-through-december-22-20261130"
-  },
-  "662964893743774985816518105619234093663180583319153178267223735985688805377": {
-   "q": "Will Ethereum reach $1,800 December 21-27?",
-   "outcome": "No",
-   "oi": 1,
-   "sz": 30.9135,
-   "entry_cost": 29.5224,
-   "realized": 0.0,
-   "cur_val": 30.4189,
-   "slug": "will-ethereum-reach-1800-december-21-27-2026"
+   "cur_val": 39.2296,
+   "slug": "will-there-be-at-least-9500-measles-cases-in-the-uptspt-in-2026"
   },
   "2218200058451425797420751740423937753586062660731875865052433825867698813953": {
    "q": "Will \"Avengers: Doomsday\" gross at least $15",
@@ -299,8 +389,18 @@
    "sz": 30.9,
    "entry_cost": 30.0039,
    "realized": 0.0,
-   "cur_val": 30.3901,
+   "cur_val": 30.6837,
    "slug": "avengers-doomsday-2nd-weekend-box-office-threshold-60"
+  },
+  "662964893743774985816518105619234093663180583319153178267223735985688805377": {
+   "q": "Will Ethereum reach $1,800 December 21-27?",
+   "outcome": "No",
+   "oi": 1,
+   "sz": 30.9135,
+   "entry_cost": 29.5224,
+   "realized": 0.0,
+   "cur_val": 30.6044,
+   "slug": "will-ethereum-reach-1800-december-21-27-2026"
   },
   "27989810646883469309034596329383703867495570636031665838711077618324822463432": {
    "q": "Will the average Ornn H200 rental price in D",
@@ -309,8 +409,28 @@
    "sz": 29.992,
    "entry_cost": 8.3977,
    "realized": 0.0,
-   "cur_val": 29.7071,
+   "cur_val": 29.8121,
    "slug": "h200-average-rental-price-in-december-2026-above-5pt75"
+  },
+  "1200564509764411523066930741978657157532024997536498347793645778936849761537": {
+   "q": "Will Elon Musk post 140-164 tweets from Dece",
+   "outcome": "No",
+   "oi": 1,
+   "sz": 31.0,
+   "entry_cost": 29.14,
+   "realized": 0.0,
+   "cur_val": 29.605,
+   "slug": "elon-musk-of-tweets-december-26-december-28-2026-140-164"
+  },
+  "87570027626982324300430248198774127929921052557564574417688302930549908152080": {
+   "q": "Will the average Ornn H200 rental price in D",
+   "outcome": "No",
+   "oi": 1,
+   "sz": 30.0,
+   "entry_cost": 3.9,
+   "realized": 0.0,
+   "cur_val": 28.425,
+   "slug": "h200-average-rental-price-in-december-2026-above-5pt50"
   },
   "1350003706330785877577542588107538106107651142358788956744029316590518403585": {
    "q": "Will Jensen Huang be TIME's CEO of the Year ",
@@ -319,7 +439,7 @@
    "sz": 26.9673,
    "entry_cost": 26.4549,
    "realized": 0.0,
-   "cur_val": 26.7516,
+   "cur_val": 26.6976,
    "slug": "will-jensen-huang-be-times-ceo-of-the-year-for-2026"
   },
   "715594332727170912253998688028159452265148000279053694530252582812244770816": {
@@ -339,7 +459,7 @@
    "sz": 25.0,
    "entry_cost": 20.75,
    "realized": 0.0,
-   "cur_val": 24.8625,
+   "cur_val": 24.875,
    "slug": "b200-average-rental-price-in-december-2026-above-9pt20"
   },
   "849365201970430687771849763921072018116711510277181705283163846888470347777": {
@@ -349,18 +469,28 @@
    "sz": 25.2,
    "entry_cost": 23.436,
    "realized": 0.0,
-   "cur_val": 24.4188,
+   "cur_val": 24.6708,
    "slug": "will-ethereum-dip-to-1400-december-21-27-2026"
   },
-  "87570027626982324300430248198774127929921052557564574417688302930549908152080": {
-   "q": "Will the average Ornn H200 rental price in D",
+  "61006191127311865475421336302517106173234559588707564312694775383948504439897": {
+   "q": "AI lab announces Hodge Conjecture solution i",
    "outcome": "No",
    "oi": 1,
-   "sz": 30.0,
-   "entry_cost": 3.9,
+   "sz": 23.8202,
+   "entry_cost": 21.7002,
    "realized": 0.0,
-   "cur_val": 23.94,
-   "slug": "h200-average-rental-price-in-december-2026-above-5pt50"
+   "cur_val": 22.3433,
+   "slug": "will-ai-solve-the-hodge-conjecture-in-2026"
+  },
+  "2218200058451425797420751740423937753586062660731875865052433825867698812417": {
+   "q": "Will \"Avengers: Doomsday\" gross at least $13",
+   "outcome": "No",
+   "oi": 1,
+   "sz": 23.2,
+   "entry_cost": 22.7128,
+   "realized": 0.0,
+   "cur_val": 21.7848,
+   "slug": "avengers-doomsday-2nd-weekend-box-office-threshold-54"
   },
   "11811984771971514673463891421879099148744997229478591759513145474152683626233": {
    "q": "Will the average Ornn B200 rental price in D",
@@ -389,7 +519,7 @@
    "sz": 4.0,
    "entry_cost": 3.9,
    "realized": 0.0,
-   "cur_val": 3.986,
+   "cur_val": 3.998,
    "slug": "bitcoin-above-44k-on-december-26-2026"
   },
   "53436724862844247057827668411672140355766194940747468720197412431149544886943": {
@@ -399,7 +529,7 @@
    "sz": 1.58,
    "entry_cost": 1.3272,
    "realized": 0.0,
-   "cur_val": 1.3509,
+   "cur_val": 1.3588,
    "slug": "will-bola-tinubu-win-the-2027-nigerian-presidential-election-20260602163030949"
   },
   "59838187604630858881155075817872624906327195683542989651675245327626774337939": {
@@ -409,7 +539,7 @@
    "sz": 60.0,
    "entry_cost": 1.2,
    "realized": 0.0,
-   "cur_val": 0.48,
+   "cur_val": 0.42,
    "slug": "h200-average-rental-price-in-december-2026-above-5pt00"
   },
   "70655523015278409559354665275052252005700696038068181663770777643620619790723": {
