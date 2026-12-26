@@ -552,3 +552,9 @@ past incident already covers the failure mode.
 - **Placed:** YES 109.9 sh @ 0.910 ($100.01), passive post-only bid at the touch.
 - **Overrides (owner order, logged):** (1) R6 chart/leaderboard family — Netflix's official weekly top-10 is mechanical, but the family ban was standing; (2) spread gate — displayed book 2.4¢ > 2¢ cap; the gate's adverse-selection rationale targets taker fills, and a resting bid at the touch pays no spread; (3) depth — visible 100 sh capped clips at $36 under the 40% rule.
 - **Strict-match note:** the resolver asserted both "raising the cannons" AND "top us netflix" in the question after the deep-tier dedupe leak (the #2-global sibling had been shown earlier); full question confirmed "top US Netflix show **this week**" — the weekly-list window is the resolution surface.
+
+### 2026-12-26 (tenth order) — Chatbot Arena "no company hits 1550" YES, $50.01 (owner-ordered)
+- **Owner order:** "put 50USD on No company hits 1550 on Chatbot Arena in 2026" — from the broad-scan Tier 4 (sport-only exclusion board).
+- **Placed:** YES 63.3 sh @ 0.790 ($50.01, 4.53%/day, resolves Jan-1 04:59 UTC; book 444 sh, spread 2.0¢).
+- **Overrides (owner order):** R6 leaderboard family; band floor (0.790 < 0.90); tot cap (26.6% > 11). Booked to the **directional ledger** per R14 (owner-ordered standalone bet outside the carry band) — active ledger now $171.47 across 3 bets.
+- **Resolver note:** first attempt matched the sibling "Will OPENAI be the first company..." market (0.146, 4.8¢ spread) — the book-sanity gate stood it down; strict "no company" matching then resolved the intended market. Third sibling-bracket near-miss of the day family — the strict-matching rule is now load-bearing, not advisory.

@@ -49,7 +49,18 @@
    "status": "CANCELLED unfilled",
    "cancelled_ts": "2026-12-25T04:55:00Z",
    "cancel_reason": "owner ruling: review-and-remove unlikely-to-fill; bid drifted to 0.929 vs our 0.880 with 12h left"
+  },
+  {
+   "ts": "2026-12-26T08:05:35Z",
+   "market": "Will no company have an AI model hit 1550 on Chatbot Arena i",
+   "side": "YES",
+   "shares": 63.3,
+   "px": 0.79,
+   "usd": 50.01,
+   "order_id": "0x1e9b821f6fe3b135",
+   "token": "46307281474645458563981850320099177843494152250939134738419734314841265361956",
+   "note": "owner-ordered 2026-12-26 'put 50USD on No company hits 1550 on Chatbot Arena'; overrides: R6 leaderboard family, band floor, tot cap; directional ledger per R14"
   }
  ],
- "note_active_total": 121.46000000000001
+ "note_active_total": 171.47
 }
