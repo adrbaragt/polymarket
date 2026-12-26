@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""order_hygiene_cron.py — 3-hourly order-hygiene + redeploy cron (owner-ruled 2026-12-21).
+"""order_hygiene_cron.py — 2-hourly order-hygiene + redeploy cron (owner-ruled 2026-12-21; frequency raised to 2h 2026-12-26).
 
-Runs at :10 past every third hour (cron `10 */3 * * *` -> 00:10/03:10/.../21:10 UTC).
+Runs at :10 past every second hour (cron `10 */2 * * *` -> 00:10/02:10/.../22:10 UTC; owner ruling 2026-12-26 raised frequency from 3-hourly).
 
 Pipeline per run:
  1. CANCEL TEST (WALLET-WIDE per owner ruling 2026-12-26 — full-wallet ownership; labels

@@ -303,8 +303,8 @@ list silently drops whole fills. Reconcile against (a) `get_order(id)` (still re
 - **Bounded self-judging pilots** (§5.5): when a new family gets a "maybe", it gets hard
   caps, kill rules, a fixed end-date, a daily report, and a verdict line that can only be
   KEEP-capped or RETIRE — never "extend because it's early".
-- **Order-hygiene cron (owner-ruled 2026-12-21, `10 */3 * * *` — `order_hygiene_cron.py`; owner moved :01→:10 same day):**
-  every 3h: (1) CANCEL any order meeting the composite "totally unlikely to fill"
+- **Order-hygiene cron (owner-ruled 2026-12-21, `10 */2 * * *` — `order_hygiene_cron.py`; owner moved :01→:10 same day; frequency raised 3h→2h 2026-12-26):**
+  every 2h: (1) CANCEL any order meeting the composite "totally unlikely to fill"
   test — gap ≥ 2¢ below best bid AND zero sells at-or-below our price in the last 20 trades
   AND (≤24h to resolution OR bid ≥ 0.99 converged); (2) redeploy unpinned: normal tier
   ≥0.5%/day full gates down to the $20 cushion (owner ruling 2026-12-25: idle-capital
@@ -621,3 +621,7 @@ past incident already covers the failure mode.
 ### 2026-12-26 — Relaxed-tier horizon window narrowed to 72–96h (owner ruling)
 - **Ruling:** "In the relaxed tier, you can also extend the window to 72-96h." The relaxed tier (idle-capital deployment of the excess above the $200 reserve) now targets only the 72–96h horizon band; the normal tier keeps 12–96h. Rationale consistent with the idle-capital mandate: the relaxed tier exists to put genuinely idle dollars to work at lower velocity, and long-dated near-certain legs converge gently with less adverse-selection risk than fast dailies — while the normal tier keeps the fast-recycling engine.
 - **Enforcement:** hunt(vel_floor, hrs_lo, hrs_hi) parameterized; relaxed call site passes (72.0, 96.0). §7 tier line synced (floors 0.5/0.5 per the Dec-25 ruling + this window).
+
+### 2026-12-26 — Hygiene frequency raised to 2-hourly (owner ruling)
+- **Ruling:** "Raise the frequency to run every 2h." Cron line moved `10 */3` → `10 */2` (12 runs/day, 00:10…22:10 UTC); crontab backed up first per R10 (/tmp/opencode/crontab_backup_20261226_1200.txt). Collision check: even-hour :10 adds no new conflicts with authed polymarket crons (rewards :8/:38, boxoffice :13/:43, order_watch :41, claim :56, fed_topup :26, wick :22, stash :52 all sit on disjoint minutes); the pre-existing :10-minute overlaps with public readers (pmovement quote_watch, ladder collector) are unchanged in kind.
+- **Effect:** the cancel test, hunts, and idle notices now run 12×/day; the residual-tier "0 candidates ×2 consecutive cycles" trigger (manual policy) and the relaxed tier's 72–96h window are unaffected by cadence.
