@@ -37,8 +37,61 @@ python3 crypto_ladder_collector.py              # one capture run (what cron doe
 python3 crypto_ladder_collector.py --dry-run    # screen only, no writes
 python3 crypto_ladder_collector.py --status     # DB report
 python3 crypto_ladder_collector.py --downsample # retention pass (weekly cron)
+python3 crypto_ladder_collector.py --families   # extended-family pass (hourly :12 cron)
 python3 crypto_ladder_collector.py --db PATH    # alternate DB (testing)
 ```
+
+## Extended families (--families, added 2026-12-26)
+Non-crypto observable-series ladders from `polymarket_ladder_scan.md` Tier 1:
+**temps** (city daily-high), **straits** (PortWatch transits — the S5 venue),
+**treasury** (yield-extreme touch ladders — the S6 venue), **lakes**, **quakes**,
+**tweets** (Musk/Truth-Social counts), **volcanoes**, **stocks** (weekly equity
+ladders — the S2 venue, tag-route discovery via `tag_slug=equities`). Same books
++ resolution machinery. Text-query families use looser research thresholds
+(≥3 legs; volume gate applies only where `volume24hr` is published — freshly
+listed ladders carry None venue-side and were being thinned out on unpublished
+volume until fixed 2026-12-26), hourly cadence, per-family fetch cap 30
+(stocks overrides `cap_per`: 50 — see starvation fix below) + global 170,
+cursor rotation on BOTH routes (`data/family_cache.json`, search TTL 6 h).
+Stocks uses the tag route instead: keyset walk (≤4 pages) → title pre-screen →
+bounded per-slug refetch for the authoritative thin gate (keyset nested markets
+can be sparse/stale venue-side). Events land in the same tables with
+`events.family` set (crypto backfilled); cross-family research queries join
+`snapshots→markets→events`. Each family's book phase stamps its own run-start
+timestamp (identical within a family = exact simultaneity).
+First full pass (run 3818): **992 snapshots / 8 families** — stocks 26 events
+(322 legs), temps 286, tweets 180, treasury 89, straits 78, quakes 29,
+lakes+volcanoes 4 each; 73% two-sided books. Hourly cron at :12 (~3.5 min;
+the shared lock may skip ~1 crypto 5-min run per hour — accepted trade).
+Starvation fix (2026-12-26, verified live via dry-run + run 3846): the tag
+route originally had NO rotation while keyset walk order is stable — the
+first cap_per(30) candidates won every hourly run and 15 of 45 active stock
+weeklies (idx≥30: 11 of 20 "hit Week of Dec 28" ladders + 4 Jan-1 ladders)
+were never fetched: silent template/ticker-biased sample loss for the S2/T2
+grading dataset. Fix: cursor rotation on the tag route (same discipline as
+the query route), stocks `cap_per: 50`, global cap 140→170 (measured
+pre-stocks consumption ~103/run). Post-fix: stocks 37 qual / 465 legs / 465
+snaps per run (1,169 total, 230 s, fetched 148≤170); formerly-starved events
+confirmed on the books (rklb-hit 14 snaps 93% two-sided, mu-above 13 @100%,
+spcx-above 13 @54%, open-above 8 one-sided-only). Remaining 7 of 45
+discovered actives are thin-volume rejects (six "hit" ladders at $7–$127/day
+vs the $300 floor + one Nov zombie with 1 open leg), re-gated hourly — they
+self-admit if volume recovers. Watch item: if they stay dead through Friday,
+T2 grading under-represents the hit template.
+Tag-exclusion evidence (tested against live members, skill 7.6): strait events
+carry `geopolitics`, tweet AND treasury events carry `politics` — neither may
+be tag-excluded; the per-family include regexes are the real gate. Exclusions
+kept: crypto/sports/elections tags + title net (GPU/box-office/Fed/Tier-2
+prints/crypto-tickers). The old ticker+week-of clause was retired when stocks
+became a family here. Include nets verified against all 45 live 'week of'
+equities titles (3 templates: "hit Week of X?", "finish week of X above___?",
+"closes week of X at ___?"); sibling single-date variant "{SYM} closes above
+$X on {date}?" NOT yet included (future extension). Stock-weekly history for
+backtests IS discoverable: closed+equities keyset pagination surfaced 36
+resolved weekly events (Nov-2025 onward) with token ids → `/prices-history`
+bootstrap viable (≤6-day chunks; resolution pinning caveats apply).
+Strike parsing (`markets.strike`) is dollar-oriented: temp/quake bin labels
+often land NULL — recover bins from `question` text when researching.
 
 ## Gotchas encoded here (see ../polymarket_skill.md)
 - `/markets?slug=` and `condition_ids` are silently ignored / return empty:

@@ -81,6 +81,96 @@ ASSETS = (("bitcoin", "BTC"), ("btc", "BTC"), ("ethereum", "ETH"), ("eth", "ETH"
           ("solana", "SOL"), ("sol", "SOL"), ("xrp", "XRP"), ("dogecoin", "DOGE"),
           ("doge", "DOGE"), ("bnb", "BNB"), ("hyperliquid", "HYPE"), ("hype", "HYPE"))
 
+# ---- extended families (--families mode, 2026-12-26) -----------------------
+# Non-crypto observable-series ladders from polymarket_ladder_scan.md Tier 1.
+# Research capture: looser thresholds than the crypto trade screen, hourly
+# cadence, bounded fetches. Ground truth comes from the same resolution sweep.
+FAMILY_MIN_LEGS = 3         # open markets per event — research capture is looser
+                            # than the trade screen: touched-ladders retire legs as
+                            # levels resolve, so structural thinness is expected
+FAMILY_MIN_VOL = 300.0      # summed volume24hr ($) — dead books are structure too
+FAMILY_FETCH_CAP = 170      # max /events?slug= fetches per families run (global).
+                            # 140->170 (2026-12-26): measured pre-stocks consumption
+                            # ~103/run + stocks cap_per 50 = 153, leaves headroom
+FAMILY_FETCH_CAP_PER = 30   # per-family sub-cap so big families can't starve others
+                            # (per-spec override: spec["cap_per"] — 'stocks' uses 50)
+FAMILY_CACHE = os.path.join(HERE, "data", "family_cache.json")
+FAMILY_SEARCH_TTL_H = 6     # re-run public-search per family at most this often
+
+# Structural exclusion: classes that own other pipelines or are out of scope.
+# Tag-based first (gamma tags), title/slug regex backstop. Every pattern here
+# must be tested against known members of the class it excludes (skill 7.6).
+# Deliberately NOT excluded (verified 2026-12-26 against live events):
+#  - 'geopolitics': all Hormuz/Bab-el-Mandeb strait events carry it (target family)
+#  - 'politics': Elon/Trump tweet-count AND treasury-yield events carry it
+# The per-family include regexes are the real gate; the tag net only stops
+# cross-family search leakage (e.g. election tallies leaking into count queries).
+TAG_EXCLUDE = {"crypto", "sports", "elections"}
+EXCLUDE_RE = re.compile(
+    r"(\bbitcoin\b|\bethereum\b|\bsolana\b|\bripple\b|\bdogecoin\b|\bcardano\b|"
+    r"\bbtc\b|\beth\b|\bsol\b|\bxrp\b|\bdoge\b|\bbnb\b|"
+    # stock weeklies: OWNED by the 'stocks' family below (added 2026-12-26) —
+    # the old ticker+week-of exclusion clause is retired; class coverage now
+    # rests on the equities tag route + per-family include net (self-tested)
+    # owned by gpu_markets pipeline
+    r"rental price|\bocpi\b|\bb200\b|\bh200\b|\bh100\b|\bb300\b|gpu |nvidia grid|"
+    # owned by the boxoffice sleeve; weekly re-launch family
+    r"box office|opening weekend|domestic gross|"
+    # Fed policy / Tier-2 print-date families (consensus-vs-ladder, not path)
+    r"fed funds|rate cut|cut rates|rates? cut|fomc|interest rate|\bcpi\b|inflation|"
+    r"gdp|unemployment|payroll|"
+    # weather beyond city daily-high temps
+    r"hurricane|named storm|snowfall|first freeze|"
+    # sports backstop (team/match patterns per skill 7.6; tags are the primary net)
+    r"win the match|exact score|\b(nba|nfl|mlb|nhl|premier league|ucl)\b)", re.I)
+
+FAMILY_SPECS = (
+    {"name": "temps",
+     "queries": ("highest temperature", "temperature today"),
+     "include": re.compile(r"highest[- ]temp", re.I)},
+    {"name": "straits",
+     "queries": ("ship-traffic-through-the", "peak-daily-ship-traffic",
+                 "7-day-average-ship-traffic", "avgpt-of-ships-transiting"),
+     "include": re.compile(r"ships? (through|transiting)|strait of|"
+                           r"hormuz|suez|panama canal|malacca|bab-el-mandeb", re.I)},
+    {"name": "treasury",
+     "queries": ("treasury yield", "how high will yield"),
+     "include": re.compile(r"treasury[- ]yield|yield go (before|above|below)|"
+                           r"how (high|low) will (the )?\d+-year", re.I)},
+    {"name": "lakes",
+     "queries": ("lake mead", "lake powell"),
+     "include": re.compile(r"lake[- ](mead|powell)", re.I)},
+    {"name": "quakes",
+     "queries": ("earthquake", "magnitude earthquake"),
+     "include": re.compile(r"earthquake|\bm\d(\.\d)?\+", re.I)},
+    {"name": "tweets",
+     "queries": ("musk tweets", "truth social posts"),
+     "include": re.compile(r"\btweets?\b|truth social", re.I)},
+    {"name": "volcanoes",
+     "queries": ("volcanic eruption", "eruption vei"),
+     "include": re.compile(r"volcan|\beruption|\bvei\b", re.I)},
+    # tag-route family: keyset walk of one gamma tag (full events, markets nested;
+    # no slug cache / per-slug fetch). Stock weeklies live under 'equities' among
+    # milestone markets — the include net isolates the weekly ladder template.
+    # Templates observed live 2026-12-26: "What will {Name} ({SYM}) hit Week of
+    # {date}?", "Will {Name} ({SYM}) finish week of {date} above___?" and
+    # "{SYM} closes week of {date} at ___?" (all 45 live 'week of' equities
+    # events pass this net — verified; keyword group has NO trailing \b so
+    # closes/hits/targets match). Non-weekly equities (market caps, earnings)
+    # fail both alternatives; crypto/sports/election look-alikes are caught by
+    # TAG_EXCLUDE (verified: 'Best performing coin: week of …' carries crypto tags).
+    {"name": "stocks",
+     "tag": "equities",
+     "queries": (),
+     # 45 active weeklies measured 2026-12-26; the cap must cover the whole
+     # candidate list or the tail starves forever (walk order is stable) —
+     # pre-fix cap 30 left idx>=30 unfetched: 15 of 45, template-biased.
+     "cap_per": 50,
+     "include": re.compile(r"\b(finish|hit|close|target)[^?]{0,60}\bweek of\b|"
+                           r"\bweek of\b[^?]{0,40}\b(above|below|end)\b", re.I)},
+)
+
+
 
 def now_iso():
     return time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime())
@@ -162,6 +252,12 @@ def connect(db_path):
     db = sqlite3.connect(db_path, timeout=30)
     db.execute("PRAGMA journal_mode=WAL")
     db.executescript(SCHEMA)
+    # migration: family tagging (additive, safe on the 400MB+ production db)
+    cols = {r[1] for r in db.execute("PRAGMA table_info(events)")}
+    if "family" not in cols:
+        db.execute("ALTER TABLE events ADD COLUMN family TEXT")
+        db.execute("UPDATE events SET family='crypto' WHERE family IS NULL")
+        db.commit()
     return db
 
 
@@ -200,7 +296,7 @@ def jload(s, default):
         return default
 
 
-def upsert(db, qual, dry):
+def upsert(db, qual, dry, family=None):
     now = now_iso()
     n_e = n_m = 0
     legs = []                                     # (market_id, yes_token) to snapshot
@@ -211,13 +307,14 @@ def upsert(db, qual, dry):
         n_e += 1
         if not dry:
             db.execute("""INSERT INTO events(event_slug, event_id, title, asset,
-                    first_seen_at, last_seen_at, status)
-                VALUES(?,?,?,?,?,?,'active')
+                    first_seen_at, last_seen_at, status, family)
+                VALUES(?,?,?,?,?,?,'active',?)
                 ON CONFLICT(event_slug) DO UPDATE SET
                     last_seen_at=excluded.last_seen_at,
-                    title=excluded.title, status='active', check_misses=0""",
+                    title=excluded.title, status='active', check_misses=0,
+                    family=COALESCE(excluded.family, events.family)""",
                 (slug, e.get("id"), e.get("title"), parse_asset(e.get("title")),
-                 now, now))
+                 now, now, family))
         for m in mkts:
             mid = m.get("conditionId") or m.get("id")
             if not mid:
@@ -334,6 +431,247 @@ def resolution_sweep(db, active_slugs, dry):
     return looked, closed_legs
 
 
+def _search_slugs(q, cap=60):
+    """public-search -> non-closed event slugs (same route pw_tsy's discover uses)."""
+    try:
+        j = http_json(GAMMA + "/public-search",
+                      {"q": q, "limit_per_type": 50, "events_status": "active"},
+                      tries=2, timeout=25)
+    except Exception:  # noqa: BLE001
+        return []
+    out = []
+    for e in (j.get("events") or []):
+        s = e.get("slug") or ""
+        if s and not e.get("closed"):
+            out.append(s)
+    return out[:cap]
+
+
+def fetch_event(slug):
+    j = http_json(GAMMA + "/events", {"slug": slug}, tries=1, timeout=20)
+    evs = j if isinstance(j, list) else []
+    return evs[0] if evs and isinstance(evs[0], dict) else None
+
+
+def ev_tags(e):
+    out = []
+    for x in (e.get("tags") or []):
+        if isinstance(x, dict):
+            out.append(str(x.get("slug") or x.get("label") or "").lower())
+        elif x:
+            out.append(str(x).lower())
+    return out
+
+
+def walk_tag_events(tag, pages=4):
+    """Full ACTIVE events (markets nested) for one gamma tag via keyset (≤50/pg)."""
+    out, cursor = [], None
+    for _ in range(pages):
+        p = {"limit": 50, "closed": "false", "active": "true", "tag_slug": tag}
+        if cursor:
+            p["after_cursor"] = cursor
+        try:
+            j = http_json(GAMMA + "/events/keyset", p)
+        except Exception:  # noqa: BLE001
+            break
+        evs = j.get("events", []) if isinstance(j, dict) else (j or [])
+        out += [e for e in evs if isinstance(e, dict)]
+        cursor = j.get("next_cursor") if isinstance(j, dict) else None
+        if not cursor or not evs:
+            break
+        time.sleep(0.2)
+    return out
+
+
+def title_screen(spec, e):
+    """Title-level nets only (no market-data dependency): include -> tags ->
+    exclude-re. Returns (ok, reason). Used as a cheap pre-filter before spending
+    fetch budget on candidates."""
+    blob = f"{e.get('title') or ''} {e.get('slug') or ''}"
+    if not spec["include"].search(blob):
+        return False, "include"
+    bad_tags = TAG_EXCLUDE & set(ev_tags(e))
+    if bad_tags:
+        return False, f"tags:{','.join(sorted(bad_tags))}"
+    if EXCLUDE_RE.search(blob):
+        return False, "exclude-re"
+    return True, None
+
+
+def family_screen(spec, e):
+    """Full gate: title_screen + thin/volume check on the event's open markets.
+    Returns (ok, open_markets, reason). Callers needing authoritative market
+    data should fetch_event() first (keyset walks can carry sparse nested
+    markets venue-side)."""
+    ok, reason = title_screen(spec, e)
+    if not ok:
+        return False, [], reason
+    mkts = [m for m in (e.get("markets") or []) if isinstance(m, dict)
+            and not m.get("closed")]
+    vols = [m.get("volume24hr") for m in mkts]
+    vol = sum(float(v or 0) for v in vols)
+    # freshly-listed ladders often carry volume24hr=None venue-side; gate on
+    # volume only where the data exists, legs always (fix 2026-12-26: the whole
+    # Dec-28 stock week was being thinned out on unpublished volume)
+    vol_known = any(v not in (None, "") for v in vols)
+    if len(mkts) < FAMILY_MIN_LEGS or (vol_known and vol < FAMILY_MIN_VOL):
+        return False, [], (f"thin({len(mkts)}legs,${vol:.0f})" if vol_known
+                           else f"thin({len(mkts)}legs,vol-unpub)")
+    return True, mkts, None
+
+
+def run_families(db, dry=False, limit_events=0):
+    """Extended-family capture pass (--families): observable-series ladders outside
+    crypto. Slower cadence, bounded fetches, loose thresholds, same book/resolution
+    machinery as the crypto run."""
+    started = now_iso()
+    t0 = time.time()
+    if not dry and free_mb() < DISK_GUARD_MB:
+        db.execute("""INSERT INTO poll_runs(started_at, finished_at, events_scanned,
+                markets_seen, snapshots_written, status, error)
+            VALUES(?,?,0,0,0,'skipped_disk',?)""",
+            (started, now_iso(), f"free < {DISK_GUARD_MB} MB"))
+        db.commit()
+        print("[ladder:fam] disk guard: capture skipped")
+        return
+    run_id = int(db.execute("SELECT COALESCE(MAX(run_id),0)+1 FROM poll_runs")
+                 .fetchone()[0])
+    try:
+        cache = json.load(open(FAMILY_CACHE))
+    except Exception:  # noqa: BLE001
+        cache = {}
+    fetched = n_snap = 0
+    seen_slugs = set()     # cross-family dedupe: never fetch a slug twice per run
+    summary = []
+
+    def _finish(name, qual, missed, info):
+        nonlocal n_snap
+        if limit_events:
+            qual = qual[:limit_events]
+        n_e, n_m, legs = upsert(db, qual, dry, name)
+        n_s = 0 if dry else capture_books(db, legs, run_id, dry)
+        n_snap += n_s
+        summary.append(f"{name}: {info}, {n_e} qual ({n_m} legs, {n_s} snaps)")
+        if missed:
+            buckets = {}
+            for w, s in missed:
+                buckets.setdefault(w.split("(")[0].split(":")[0], []).append(s)
+            summary.append("   near-miss: " + "; ".join(
+                f"{k}x{len(v)} eg {v[0]}" for k, v in list(buckets.items())[:4]))
+
+    for spec in FAMILY_SPECS:
+        if spec.get("tag"):
+            # tag-route: keyset walk surfaces candidates (nested markets can be
+            # sparse/stale venue-side), title nets pre-filter cheaply, then each
+            # candidate is re-fetched by slug for the authoritative thin gate —
+            # bounded by the per-family/global fetch caps.
+            evs = walk_tag_events(spec["tag"])
+            qual, missed, cands = [], [], []
+            for e in evs:
+                ok, reason = title_screen(spec, e)
+                if ok:
+                    cands.append(e)
+                elif reason:
+                    missed.append((reason, (e.get("slug") or "")[:52]))
+            # Rotate through candidates across runs so the fetch caps cannot
+            # permanently starve the tail — same cursor discipline as the query
+            # route below. Without rotation the same first cap_per candidates
+            # win every run (measured 2026-12-26: 15 of 45 stock weeklies
+            # starved at idx>=30, template/ticker-biased).
+            ent = cache.setdefault(spec["name"], {})
+            cap_per = spec.get("cap_per", FAMILY_FETCH_CAP_PER)
+            start = int(ent.get("cursor") or 0) % max(1, len(cands))
+            order = cands[start:] + cands[:start]
+            n_tag = consumed = 0
+            for idx, e in enumerate(order):
+                if fetched >= FAMILY_FETCH_CAP or n_tag >= cap_per:
+                    break
+                consumed = idx + 1
+                slug = e.get("slug") or ""
+                if slug in seen_slugs:
+                    continue
+                seen_slugs.add(slug)
+                try:
+                    full = fetch_event(slug) or e
+                except Exception:  # noqa: BLE001
+                    full = e
+                fetched += 1
+                n_tag += 1
+                time.sleep(0.15)
+                ok, mkts, reason = family_screen(spec, full)
+                if ok:
+                    qual.append((full, mkts))
+                elif reason:
+                    missed.append((reason, slug[:52]))
+            ent["cursor"] = (start + consumed) % max(1, len(cands))
+            _finish(spec["name"], qual, missed,
+                    f"{len(evs)} tag-walked/{len(cands)} cand rot@{start}")
+            continue
+        ent = cache.get(spec["name"]) or {}
+        age_h = (time.time() - float(ent.get("ts") or 0)) / 3600
+        if not ent.get("slugs") or age_h >= FAMILY_SEARCH_TTL_H:
+            slugs, seen = [], set()
+            for q in spec["queries"]:
+                for s in _search_slugs(q):
+                    if s not in seen:
+                        seen.add(s)
+                        slugs.append(s)
+            ent = {"ts": time.time(), "slugs": slugs[:90]}
+            cache[spec["name"]] = ent
+        qual, missed = [], []
+        n_fam = 0
+        consumed = 0
+        slugs_all = ent["slugs"]
+        # rotate through the cached list so late slugs aren't starved by the caps
+        start = int(ent.get("cursor") or 0) % max(1, len(slugs_all)) if slugs_all else 0
+        order = slugs_all[start:] + slugs_all[:start]
+        for idx, slug in enumerate(order):
+            if fetched >= FAMILY_FETCH_CAP or n_fam >= FAMILY_FETCH_CAP_PER:
+                break
+            consumed = idx + 1
+            if slug in seen_slugs:
+                continue
+            seen_slugs.add(slug)
+            if not dry:
+                st = db.execute("SELECT status FROM events WHERE event_slug=?",
+                                (slug,)).fetchone()
+                if st and st[0] in ("closed", "gone"):
+                    continue
+            try:
+                e = fetch_event(slug)
+            except Exception:  # noqa: BLE001
+                e = None
+            fetched += 1
+            n_fam += 1
+            time.sleep(0.15)
+            if not e:
+                missed.append(("fetchfail", slug[:52]))
+                continue
+            ok, mkts, reason = family_screen(spec, e)
+            if ok:
+                qual.append((e, mkts))
+            elif reason:
+                missed.append((reason, slug[:52]))
+        ent["cursor"] = (start + consumed) % max(1, len(slugs_all))
+        _finish(spec["name"], qual, missed, f"{len(ent['slugs'])} cached")
+    try:
+        os.makedirs(os.path.dirname(FAMILY_CACHE), exist_ok=True)
+        json.dump(cache, open(FAMILY_CACHE, "w"))
+    except OSError:
+        pass
+    looked, closed = resolution_sweep(db, set(), dry)
+    if not dry:
+        db.execute("""INSERT INTO poll_runs(run_id, started_at, finished_at,
+                events_scanned, markets_seen, snapshots_written, status, error)
+            VALUES(?,?,?,?,?,?,?,?)""",
+            (run_id, started, now_iso(), fetched, 0, n_snap, "ok:families", None))
+        db.commit()
+    print("[ladder:fam] " + " | ".join(summary))
+    print(f"[ladder:fam] fetched {fetched}, snapshots {n_snap}, reso lookups "
+          f"{looked} -> closed legs {closed}, {time.time()-t0:.0f}s"
+          + (" [DRY]" if dry else ""))
+
+
 def run_capture(db, limit_events=0, dry=False):
     started = now_iso()
     t0 = time.time()
@@ -351,7 +689,7 @@ def run_capture(db, limit_events=0, dry=False):
     qual = screen(events)
     if limit_events:
         qual = qual[:limit_events]
-    n_e, n_m, legs = upsert(db, qual, dry)
+    n_e, n_m, legs = upsert(db, qual, dry, "crypto")
     n_snap = 0 if dry else capture_books(db, legs, run_id, dry)
     looked, closed = resolution_sweep(db, {e.get("slug") for e in events}, dry)
     if not dry:
@@ -419,6 +757,8 @@ def main():
     ap.add_argument("--limit-events", type=int, default=0)
     ap.add_argument("--downsample", action="store_true")
     ap.add_argument("--status", action="store_true")
+    ap.add_argument("--families", action="store_true",
+                    help="extended-family capture pass (non-crypto ladders)")
     a = ap.parse_args()
     if a.status:
         return run_status(a.db)
@@ -437,7 +777,10 @@ def main():
         f.write(str(os.getpid()))
     try:
         db = connect(a.db)
-        run_capture(db, a.limit_events, a.dry_run)
+        if a.families:
+            run_families(db, a.dry_run, a.limit_events)
+        else:
+            run_capture(db, a.limit_events, a.dry_run)
         db.close()
     finally:
         try:
