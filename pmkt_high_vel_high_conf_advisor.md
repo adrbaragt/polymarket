@@ -319,6 +319,11 @@ list silently drops whole fills. Reconcile against (a) `get_order(id)` (still re
   so tracked-file collisions with the other session's tooling no longer shrink the hygiene scope.
   SELL-side orders are scanned and reported but not auto-cancelled (stuck trim ladders keep their
   optionality; a sell-side cancel test would need its own convergence logic before being armed).
+  **Telegram discipline (owner ruling 2026-12-26):** cancels and deploys always notify; idle
+  notices are throttled — the first idle after activity always sends, consecutive idles at
+  most 1 per 12h (state in /tmp/opencode/hygiene_state.json); every message carries the
+  post-run cash state (pinned · unpinned · raw). Verified by simulation: activity→idle sends
+  at +2h then +14h; cold start sends at +0h then +12h/+24h; mixed sequences respect both rules.
 
 ---
 
@@ -625,3 +630,9 @@ past incident already covers the failure mode.
 ### 2026-12-26 — Hygiene frequency raised to 2-hourly (owner ruling)
 - **Ruling:** "Raise the frequency to run every 2h." Cron line moved `10 */3` → `10 */2` (12 runs/day, 00:10…22:10 UTC); crontab backed up first per R10 (/tmp/opencode/crontab_backup_20261226_1200.txt). Collision check: even-hour :10 adds no new conflicts with authed polymarket crons (rewards :8/:38, boxoffice :13/:43, order_watch :41, claim :56, fed_topup :26, wick :22, stash :52 all sit on disjoint minutes); the pre-existing :10-minute overlaps with public readers (pmovement quote_watch, ladder collector) are unchanged in kind.
 - **Effect:** the cancel test, hunts, and idle notices now run 12×/day; the residual-tier "0 candidates ×2 consecutive cycles" trigger (manual policy) and the relaxed tier's 72–96h window are unaffected by cadence.
+
+### 2026-12-26 — Telegram noise reduction + cash state in messages (owner ruling)
+- **Owner:** "Reduce the amount of noise on telegram. Add to the message the amount of unpinned and pinned cash after the hygiene run."
+- **Noise fix:** at the 2-hourly cadence the R11 idle notice would fire up to 12×/day during quiet stretches. Now throttled via hygiene_state.json: the first idle after any activity (deploy/cancel) always notifies; consecutive idles send at most one per 12h. Simulation-verified (three scenarios) before shipping.
+- **Cash state:** every Telegram (cancel, normal-tier deploy, relaxed-tier deploy, idle) now appends `cash after run: pinned $P · unpinned $U (raw $R)`, computed fresh at message time so deploy notices reflect post-placement cash.
+- Note: the preceding commit (feec239) carried the cron change under a message claiming doctrine sync; this commit adds the doctrine text it referenced (anchor mismatch on the first attempt — "before armed" vs the file's "before being armed").
