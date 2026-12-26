@@ -558,3 +558,9 @@ past incident already covers the failure mode.
 - **Placed:** YES 63.3 sh @ 0.790 ($50.01, 4.53%/day, resolves Jan-1 04:59 UTC; book 444 sh, spread 2.0¢).
 - **Overrides (owner order):** R6 leaderboard family; band floor (0.790 < 0.90); tot cap (26.6% > 11). Booked to the **directional ledger** per R14 (owner-ordered standalone bet outside the carry band) — active ledger now $171.47 across 3 bets.
 - **Resolver note:** first attempt matched the sibling "Will OPENAI be the first company..." market (0.146, 4.8¢ spread) — the book-sanity gate stood it down; strict "no company" matching then resolved the intended market. Third sibling-bracket near-miss of the day family — the strict-matching rule is now load-bearing, not advisory.
+
+### 2026-12-26 (eleventh order) — BTC ≥$46k Dec-27 YES, $100.01 (owner-ordered, depth override)
+- **Owner order:** "Put usd 100 on BTC ≥$46k Dec-27 — YES" — the clean Tier-1 row from the broad-scan board.
+- **Placed:** YES 103.0 sh @ 0.971 ($100.01, 2.18%/day, resolves Dec-27 17:00 UTC; R2: book 78 sh, spread 0.5¢, tot 2.99%).
+- **Override:** the 40%-depth cap allowed only ~31 sh ($30) on this book; the owner's $100 order supersedes it (passive post-only bid — no book impact). Band-legal, crash-side, not held — the cleanest new row on the board, just thin.
+- **Resolver note:** first attempt missed because the market ranked below the 700-page volume window (Christmas-eve sports flooded the ordering); a 1,500-window substring resolve found it. Pagination windows on this venue must assume >1,000 during event-heavy nights.
