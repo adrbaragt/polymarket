@@ -18,7 +18,8 @@ Pipeline per run:
      clip <= 40% of visible book notional (codified 2026-12-26).
      Deploy down to the CUSHION reserve (MIN_CLIP -> $0 per owner 2nd ruling).
   4. If nothing qualifies AND unpinned > RELAX_RESERVE: RELAXED tier — same gates but
-     velocity floor VEL_RELAXED; deploy only the excess above RELAX_RESERVE.
+     velocity floor VEL_RELAXED and horizon window 72-96h (owner ruling 2026-12-26);
+     deploy only the excess above RELAX_RESERVE.
      (Owner 2026-12-25 chat ruling: both floors lowered to 0.5%/day — idle-capital
      mandate; tiers converged, machinery kept for future splits.)
  5. Else: explicit idle notice (R11 — idle is a position).
@@ -196,7 +197,7 @@ for tok, meta in tracked.items():
         held_slugs.add(str(d.get("slug")))
 
 # ---------------------------------------------------------------- 4. hunt
-def hunt(vel_floor):
+def hunt(vel_floor, hrs_lo=12.0, hrs_hi=96.0):
     rows = []
     for off in range(0, 900, 100):
         pg = jget(f"{G}/markets", {"active": "true", "closed": "false", "limit": 100, "offset": off,
@@ -217,7 +218,7 @@ def hunt(vel_floor):
             except Exception:
                 continue
             hrs = (end - NOW).total_seconds() / 3600
-            if hrs < 12 or hrs > 96:
+            if hrs < hrs_lo or hrs > hrs_hi:
                 continue
             vol = float(m.get("volume24hr") or 0)
             ql = q.lower()
@@ -342,7 +343,7 @@ pin2 = sum((float(o["original_size"]) - float(o.get("size_matched") or 0)) * flo
 unpinned2 = raw - pin2
 budget = (unpinned2 - RELAX_RESERVE) if unpinned2 > RELAX_RESERVE else 0.0
 if budget >= MIN_CLIP:
-    rows = hunt(VEL_RELAXED)
+    rows = hunt(VEL_RELAXED, 72.0, 96.0)   # owner ruling 2026-12-26: relaxed tier targets the 72-96h horizon (slow legs for idle capital); normal tier keeps 12-96h
     n_relaxed_cands = len(rows)
     note(f"[hunt relaxed] {len(rows)} candidates >= {VEL_RELAXED}%/d (free {unpinned2:,.2f} > {RELAX_RESERVE})")
     placed2 = deploy(rows, budget, "relaxed")

@@ -307,8 +307,10 @@ list silently drops whole fills. Reconcile against (a) `get_order(id)` (still re
   every 3h: (1) CANCEL any order meeting the composite "totally unlikely to fill"
   test — gap ≥ 2¢ below best bid AND zero sells at-or-below our price in the last 20 trades
   AND (≤24h to resolution OR bid ≥ 0.99 converged); (2) redeploy unpinned: normal tier
-  ≥1%/day full gates down to the $20 cushion; if free cash still > $200, a RELAXED tier at
-  ≥0.6%/day deploys the excess above $200; (3) else an explicit idle notice (R11).
+  ≥0.5%/day full gates down to the $20 cushion (owner ruling 2026-12-25: idle-capital
+  mandate converged both floors to 0.5); if free cash still > $200, a RELAXED tier at
+  ≥0.5%/day with the horizon window narrowed to 72–96h (owner ruling 2026-12-26: slow
+  legs for idle capital) deploys the excess above $200; (3) else an explicit idle notice (R11).
   **Scope = the ENTIRE wallet (owner ruling 2026-12-26):** every position and resting order is
   treated as ours regardless of placer — this session, the other autonomous session, or hand.
   Hygiene, cancels, redeploy, tail caps, R15, reports, and the §9 tracker all act wallet-wide.
@@ -615,3 +617,7 @@ past incident already covers the failure mode.
 - **Auth-noise observation:** `[py_clob_client_v2] auth/api-key status=400` recurs at EVERY client init, yet cached credentials carried all reads AND the write path (cancels + hunt verified after the noise). Watch item: if key-creation stays broken and cached creds expire, writes will fail.
 - **Post-sweep hunt & deploy (owner directive; engine live cycle 09:34Z):** wallet-wide cancel test → no triggers · cash: raw $2,211.92 / pinned $1,980.98 / **unpinned $230.94** (the sweep returned $211 to dry powder; the residual-tier recall provision stands) · normal & relaxed tiers: **0 candidates ≥0.5%/day** → nothing deployed; idle held per R11 ("idle is a position").
 - **Morning anomalies explained:** the missing 06:10 hygiene tick = that run crashed mid-flight on the same venue auth/signature glitch (no `[done]` line; 00:10/03:10/09:10 all completed) · the collector's overnight oddity was benign: one ~5 h `running` pass (03:52→08:52) serialized the :52 slots; Pass 1142 finished ok; 39,851 Sat snapshots written.
+
+### 2026-12-26 — Relaxed-tier horizon window narrowed to 72–96h (owner ruling)
+- **Ruling:** "In the relaxed tier, you can also extend the window to 72-96h." The relaxed tier (idle-capital deployment of the excess above the $200 reserve) now targets only the 72–96h horizon band; the normal tier keeps 12–96h. Rationale consistent with the idle-capital mandate: the relaxed tier exists to put genuinely idle dollars to work at lower velocity, and long-dated near-certain legs converge gently with less adverse-selection risk than fast dailies — while the normal tier keeps the fast-recycling engine.
+- **Enforcement:** hunt(vel_floor, hrs_lo, hrs_hi) parameterized; relaxed call site passes (72.0, 96.0). §7 tier line synced (floors 0.5/0.5 per the Dec-25 ruling + this window).
