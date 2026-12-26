@@ -295,12 +295,19 @@ list silently drops whole fills. Reconcile against (a) `get_order(id)` (still re
   caps, kill rules, a fixed end-date, a daily report, and a verdict line that can only be
   KEEP-capped or RETIRE — never "extend because it's early".
 - **Order-hygiene cron (owner-ruled 2026-12-21, `10 */3 * * *` — `order_hygiene_cron.py`; owner moved :01→:10 same day):**
-  every 3h: (1) CANCEL any tracked order meeting the composite "totally unlikely to fill"
+  every 3h: (1) CANCEL any order meeting the composite "totally unlikely to fill"
   test — gap ≥ 2¢ below best bid AND zero sells at-or-below our price in the last 20 trades
   AND (≤24h to resolution OR bid ≥ 0.99 converged); (2) redeploy unpinned: normal tier
   ≥1%/day full gates down to the $20 cushion; if free cash still > $200, a RELAXED tier at
   ≥0.6%/day deploys the excess above $200; (3) else an explicit idle notice (R11).
-  Scope is MY tracked orders only — the other session's clips stay untouched absent a ruling.
+  **Scope = the ENTIRE wallet (owner ruling 2026-12-26):** every position and resting order is
+  treated as ours regardless of placer — this session, the other autonomous session, or hand.
+  Hygiene, cancels, redeploy, tail caps, R15, reports, and the §9 tracker all act wallet-wide.
+  The former "MY tracked orders only" boundary is retired; the cancel test now scans every open
+  order (labels fall back to the market question when an order isn't in the tracked registry),
+  so tracked-file collisions with the other session's tooling no longer shrink the hygiene scope.
+  SELL-side orders are scanned and reported but not auto-cancelled (stuck trim ladders keep their
+  optionality; a sell-side cancel test would need its own convergence logic before being armed).
 
 ---
 
@@ -564,3 +571,10 @@ past incident already covers the failure mode.
 - **Placed:** YES 103.0 sh @ 0.971 ($100.01, 2.18%/day, resolves Dec-27 17:00 UTC; R2: book 78 sh, spread 0.5¢, tot 2.99%).
 - **Override:** the 40%-depth cap allowed only ~31 sh ($30) on this book; the owner's $100 order supersedes it (passive post-only bid — no book impact). Band-legal, crash-side, not held — the cleanest new row on the board, just thin.
 - **Resolver note:** first attempt missed because the market ranked below the 700-page volume window (Christmas-eve sports flooded the ordering); a 1,500-window substring resolve found it. Pagination windows on this venue must assume >1,000 during event-heavy nights.
+
+### 2026-12-26 — Owner ruling: FULL-WALLET OWNERSHIP (scope boundary retired)
+- **Ruling:** "From now on, consider that you own all the positions on polymarket. Regardless whether they were put in by you, by another session or by hand."
+- **What changed:** the §7 hygiene scope line ("MY tracked orders only — the other session's clips stay untouched absent a ruling") is retired. Hygiene, cancels, redeploy, tail caps, R15, reports, and the §9 banked tracker now act wallet-wide — they mostly already computed wallet-wide; *management* becomes wallet-wide too.
+- **Enforcement:** order_hygiene_cron.py's cancel test now scans EVERY open order (not just the tracked registry); labels fall back to the market question, so the tracked-file collisions with the other session's tooling no longer shrink hygiene scope. SELL-side orders are scanned and reported but not auto-cancelled (trim ladders keep optionality; a sell-side test needs its own convergence logic before arming).
+- **Wallet-held directional exposure (flagged, not rebooked):** positions the other session placed that are directional in character — US-strike-on-Cuba YES $132 @0.883 (below band floor, geopolitical), Xiaomi best-Chinese-AI YES $108 @0.90, Musk tweet brackets — are now managed as ours for risk/review purposes and flagged as wallet-owned directional exposure in reports. The directional ledger remains the register of owner-ordered standalone bets; it is not retroactively rewritten.
+- **Consequence to watch:** cancel authority now extends to orders we did not place. A stuck order from the other session that meets the composite test will be cancelled with the actor noted in the Telegram — that is the ruling's intent, but it makes cross-session attribution worth keeping in the log.

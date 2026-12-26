@@ -100,19 +100,26 @@ for o in oo:
     if o.get("side") == "BUY":
         open_by_tok[str(o.get("asset_id"))] = o
 cancels = []
-for tok, meta in tracked.items():
-    o = open_by_tok.get(tok)
-    if not o:
+# OWNER RULING 2026-12-26 (full-wallet ownership): the cancel test scans EVERY open
+# order — whoever placed it — not only the tracked registry. Labels fall back to the
+# market question. SELL-side orders are scanned and reported but NOT auto-cancelled
+# (§7: stuck trim ladders keep their optionality; a sell-side test needs its own
+# convergence logic before being armed).
+for o in oo:
+    side = o.get("side")
+    if side not in ("BUY", "SELL"):
         continue
+    tok = str(o.get("asset_id"))
+    meta = tracked.get(tok) or {}
     px = float(o["price"]); rem = float(o["original_size"]) - float(o.get("size_matched") or 0)
     cid = str(o.get("market") or "")
     d = jget(f"{G}/markets", {"condition_ids": cid}); d = d[0] if isinstance(d, list) and d else {}
+    label = meta.get("label") or str(d.get("question") or tok)[:40]
     b = jget(f"{CLOB}/book", {"token_id": tok}) or {}
     bids = sorted(((float(x["price"]), float(x["size"])) for x in b.get("bids", []) or []), reverse=True)
     bb = bids[0][0] if bids else None
     if bb is None:
         continue
-    gap = bb - px
     hrs = None
     try:
         hrs = (datetime.datetime.fromisoformat(str(d.get("endDate")).replace("Z", "+00:00")) - NOW).total_seconds() / 3600
@@ -123,12 +130,16 @@ for tok, meta in tracked.items():
     flow = 0
     if isinstance(rows, list):
         flow = sum(1 for t in rows if t.get("side") == "SELL" and float(t.get("price") or 0) <= px + 0.002)
+    if side == "SELL":
+        note(f"[order-sell] {label[:40]:40s} px {px} bid {bb} flow {flow}/20 hrs {hrs if hrs is not None else '?'} (wallet-owned, scan-only)")
+        continue
+    gap = bb - px
     converged = bb >= 0.99
     short = hrs is not None and hrs <= 24
-    note(f"[order] {meta.get('label','?')[:44]:44s} px {px} bid {bb} gap {gap*100:.1f}c flow {flow}/20 hrs {hrs if hrs is not None else '?'}")
+    note(f"[order] {label[:44]:44s} px {px} bid {bb} gap {gap*100:.1f}c flow {flow}/20 hrs {hrs if hrs is not None else '?'}")
     if gap >= 0.02 and flow == 0 and (short or converged):
         note(f"  -> CANCEL TEST TRIGGERED (gap>=2c, no flow, {'short' if short else 'converged'})")
-        cancels.append((o["id"], tok, meta.get("label", ""), rem * px))
+        cancels.append((o["id"], tok, label, rem * px))
 if cancels and not DRY:
     c.cancel_orders([x[0] for x in cancels]); time.sleep(2)
     rp.telegram("🧹 Order-hygiene cron: cancelled " + "; ".join(f"{l[:34]} (${v:.2f})" for _, _, l, v in cancels)
