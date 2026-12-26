@@ -51,6 +51,15 @@ try:
     WICK_TOKENS = {str(_l.get("token")) for _l in json.load(open(WICK_STATE)).get("legs", []) if _l.get("token")}
 except Exception:
     WICK_TOKENS = set()
+
+# OWNER RULING 2026-12-26 ~23:1xZ (package A, time-fenced before the 00:10Z tick): the
+# Avengers-Doomsday family is FROZEN until its Sun 2026-12-27 12:00Z resolution (HOLD
+# exception, §10 fifth ruling + re-confirmation). Slug-dedupe cannot see sibling-band
+# markets of one event — today proved the engine extends the family autonomously twice
+# (09:10Z $135M-NO attempt, venue-rejected by a transient auth glitch; tonight's
+# $130M-2nd-weekend NO @0.94 passes every normal-tier gate and would have placed silently).
+# DATED GUARD: remove at/after resolution or on owner release.
+FAMILY_HOLD_RX = re.compile(r"avengers[:\s\u2013\u2014-]*doomsday", re.I)
 NOW = datetime.datetime.now(datetime.timezone.utc)
 DRY = "--dry-run" in sys.argv
 CUSHION = 20.0             # ×2 owner 2026-12-25 (×3 moderated: no deposit)
@@ -253,6 +262,8 @@ def hunt(vel_floor, hrs_lo=12.0, hrs_hi=96.0):
             q = str(m.get("question") or "")
             if excl(q):
                 continue
+            if FAMILY_HOLD_RX.search(q):
+                continue    # family-hold guard — sunset Sun 12:00Z (see constant comment)
             if m.get("slug") in held_slugs:
                 continue
             try:
