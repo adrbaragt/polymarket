@@ -68,6 +68,15 @@ MIN_CLIP = 0.0             # owner 2026-12-25 (2nd ruling): floor -> $0, paramet
 # Owner ruling 2026-12-25 (chat): idle-capital mandate — deploy even at ~0.5%/day expected
 # return ("a lot of unpinned funds ... try to deploy some of it"). Both tier floors lowered
 # 1.0/0.6 -> 0.5; tiers converge, machinery kept.
+# OWNER RULING 2026-12-27 (~08:1xZ): crypto RE-ENTRY leash — the 2026-12-25 BTC/ETH entry
+# exclusion is LIFTED; replacement = "no more than 5% of the total portfolio value ... in
+# any crypto market" (owner's words). Enforcement basis: per-MARKET (slug-attributed) —
+# existing marked position value + resting-order cost + incoming clip <= 5% of TV. Stacks
+# with (never replaces) the generic 20% / R15 10%-spike scenario-tail caps; stricter binds.
+# Regex false-positive-tested 13/13 (bare sol/dot/ton/hype dropped as collision-prone;
+# full names kept). Manual/off-engine crypto placements must honor this cap too.
+CRYPTO_MARKET_CAP = 0.05
+CRYPTO_MARKET_RX = re.compile(r"\b(bitcoin|btc|ethereum|eth|ether|solana|ripple|xrp|dogecoin|doge|shiba|shib|pepe|cardano|ada|avalanche|avax|tron|trx|bnb|binance|litecoin|ltc|chainlink|link|polkadot|uniswap|uni|aptos|apt|sui)\b", re.I)
 VEL_NORMAL = 0.5
 VEL_RELAXED = 0.5
 
@@ -222,6 +231,7 @@ pos = (jget("https://data-api.polymarket.com/v2/positions", {"user": "0x2213498A
 tail_cost = {}
 total_val = raw
 held_slugs = set()
+spend_by_slug = {}   # slug -> exposure (marked positions + resting cost) for the crypto-cap gate
 for x in pos:
     sz = float(x.get("current_size") or 0)
     if sz <= 0.5:
@@ -231,6 +241,7 @@ for x in pos:
     total_val += float(x.get("current_value") or 0)
     if x.get("slug"):
         held_slugs.add(str(x.get("slug")))
+        spend_by_slug[str(x.get("slug"))] = spend_by_slug.get(str(x.get("slug")), 0.0) + float(x.get("current_value") or 0)
 for tok, meta in tracked.items():
     o = open_by_tok.get(tok)
     if not o:
@@ -247,6 +258,21 @@ for tok, meta in tracked.items():
     tail_cost[t] = tail_cost.get(t, 0.0) + (float(o["original_size"]) - float(o.get("size_matched") or 0)) * float(o["price"])
     if d.get("slug"):
         held_slugs.add(str(d.get("slug")))
+
+# crypto-cap attribution (owner ruling 2026-12-27): resting BUY orders add remaining cost to
+# their market's slug bucket (cid->slug resolved once per distinct condition, cached).
+_spent_cid_cache = {}
+for _o in oo2:
+    if _o.get("side") != "BUY":
+        continue
+    _cid = str(_o.get("market") or "")
+    if _cid not in _spent_cid_cache:
+        _g = jget(f"{G}/markets", {"condition_ids": _cid})
+        _spent_cid_cache[_cid] = str(_g[0].get("slug")) if isinstance(_g, list) and _g and _g[0].get("slug") else ""
+        time.sleep(0.1)
+    _sl = _spent_cid_cache[_cid]
+    if _sl:
+        spend_by_slug[_sl] = spend_by_slug.get(_sl, 0.0) + (float(_o["original_size"]) - float(_o.get("size_matched") or 0)) * float(_o["price"])
 
 # ---------------------------------------------------------------- 4. hunt
 def hunt(vel_floor, hrs_lo=12.0, hrs_hi=96.0):
@@ -277,9 +303,10 @@ def hunt(vel_floor, hrs_lo=12.0, hrs_hi=96.0):
             vol = float(m.get("volume24hr") or 0)
             ql = q.lower()
             crypto = bool(re.search(r"bitcoin|ethereum|solana|ripple|dogecoin|xrp|btc|eth\b|sol\b", ql))
+            crypto_asset = bool(CRYPTO_MARKET_RX.search(ql)) or any(CRYPTO_MARKET_RX.search(str(x).lower()) for x in outs)
             for out, tok in zip(outs, toks):
-                if BTC_ETH_RX.search(ql) or BTC_ETH_RX.search(str(out).lower()):
-                    continue    # owner ruling 2026-12-25: no BTC/ETH crypto legs
+                # OWNER RULING 2026-12-27: former BTC/ETH exclusion REMOVED here — leash moved
+                # to deploy() as the per-market 5%-of-TV crypto cap (see CRYPTO_MARKET_* above).
                 b = jget(f"{CLOB}/book", {"token_id": tok}) or {}
                 bids = sorted(((float(x["price"]), float(x["size"])) for x in b.get("bids", []) or []), reverse=True)
                 asks = sorted(((float(x["price"]), float(x["size"])) for x in b.get("asks", []) or []))
@@ -299,7 +326,8 @@ def hunt(vel_floor, hrs_lo=12.0, hrs_hi=96.0):
                     # floor would be a no-op (tot<=5 binds cost >= 0.952 regardless). §4 gate 2.
                     continue
                 rows.append(dict(q=q[:56], slug=m.get("slug"), out=out, tok=tok, bb=bb, bd=bd,
-                                 tot=round(tot, 2), hrs=round(hrs, 1), vel=round(vel, 2), tail=tail_of(q, out)))
+                                 tot=round(tot, 2), hrs=round(hrs, 1), vel=round(vel, 2), tail=tail_of(q, out),
+                                 crypto=crypto_asset))
         time.sleep(0.1)
     rows.sort(key=lambda r: -r["vel"])
     return rows
@@ -327,6 +355,16 @@ def deploy(rows, budget, tag):
         # than the generic 20% tail cap. Crash-side/other tails keep the 20% cap.
         if str(t).endswith("-spike"):
             room = min(room, 0.10 * total_val - tail_cost.get(t, 0.0))
+        # OWNER RULING 2026-12-27: per-market crypto cap — 5% of TV maximum in any single
+        # crypto market (marked + resting + this clip, slug-attributed). Clip shrinks into
+        # partial room exactly like the tail-cap path; skips when room < MIN_CLIP.
+        if r.get("crypto"):
+            _spent = spend_by_slug.get(str(r.get("slug") or ""), 0.0)
+            _ccap = CRYPTO_MARKET_CAP * total_val
+            if _ccap - _spent < MIN_CLIP:
+                note(f"[skip {tag}] {r['q'][:44]} — crypto 5% market cap (spent ${_spent:,.0f} of ${_ccap:,.0f} cap)")
+                continue
+            room = min(room, _ccap - _spent)
         if room < MIN_CLIP:
             note(f"[skip {tag}] {r['q'][:44]} — tail cap ({t} at {tail_cost.get(t,0.0):.0f}, room {room:.0f})")
             continue
