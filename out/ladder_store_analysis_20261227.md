@@ -103,3 +103,37 @@ host's Binance reference feed enables the planned latency study — future work)
 4. Latency study: Binance-move → book-repricing half-life per strike distance (README's E2/E6b).
 5. Extend ground-truth harvesting: auto-grade every newly resolved leg into the A/B tables
    (rolling calibration dashboard) — turns the store from archive into instrument.
+
+---
+
+## Step 1 executed — temps grading (2026-12-27, read-only SQL on ladders.db)
+
+**Inventory:** 132 closed/resolved temps legs (+1,045 open) across 107 city-daily events; ALL
+resolutions landed Dec-27 11:15–16:26 UTC (dailies resolve daily ⇒ ~130 fresh ground-truth
+labels/day). Family coverage begins Dec-26 08:28 — **the dataset is ~1.5 days old**.
+
+**Findings:**
+- **Two-sided book coverage: 51.4%** (vs crypto 85.3%) — half of temp snapshots have no
+  two-sided quote; maker programs capped accordingly.
+- **Loser anatomy at T−48..24h: all 14 losers ≤0.006 bid.** Winner anatomy: all 12 winners
+  ≥0.99 (mean 0.998). **Zero legs observed anywhere in the 0.10–0.90 band at that horizon** —
+  forecast-certainty collapses the brackets almost immediately.
+- Observable horizon reach for resolved legs: max ~32h before resolution (avg 28.8h, n=26 legs
+  with bid data) — T-48h cells are empty purely from data age, not absence of signal.
+- T-24h cell (n=12, ≥0.99 band): 100% win, edge +0.2pp ≈ 0.2% gross per cycle — below the
+  2.08¢ mean spread. Maker economics dead on arrival.
+
+**VERDICT: do NOT pilot a temps carry sleeve.** The crypto S1 pattern does not replicate — not
+because temps are risky, but because **there is no yield zone**: by any observable horizon the
+brackets are already pinned at ~0.99/~0.01. Carry needs mispriced uncertainty; temps pricing
+removes it faster than we can capture it.
+
+**Open question deferred (data-age bound):** whether bracket dispersion exists further out
+(T−48…96h) where forecasts are still uncertain. If it does, the exploitable strategy there is a
+*directional forecast-edge* class — NOT convergent carry — requiring an owner ruling, its own
+grading framework, and reconciliation with the R6 weather-family stance. Re-grade when family
+depth passes ~7 days (~900 fresh labels); the daily cadence makes this cheap.
+
+**Instrument validated:** mechanical ground truth → decisive verdict in minutes. That is what the
+collector was built for; the same pipeline should auto-grade every newly resolved leg (next-step
+#5) so sleeves get evidence gates instead of anecdotes.
