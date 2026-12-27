@@ -52,14 +52,12 @@ try:
 except Exception:
     WICK_TOKENS = set()
 
-# OWNER RULING 2026-12-26 ~23:1xZ (package A, time-fenced before the 00:10Z tick): the
-# Avengers-Doomsday family is FROZEN until its Sun 2026-12-27 12:00Z resolution (HOLD
-# exception, §10 fifth ruling + re-confirmation). Slug-dedupe cannot see sibling-band
-# markets of one event — today proved the engine extends the family autonomously twice
-# (09:10Z $135M-NO attempt, venue-rejected by a transient auth glitch; tonight's
-# $130M-2nd-weekend NO @0.94 passes every normal-tier gate and would have placed silently).
-# DATED GUARD: remove at/after resolution or on owner release.
-FAMILY_HOLD_RX = re.compile(r"avengers[:\s\u2013\u2014-]*doomsday", re.I)
+# [REMOVED 2026-12-27 ~14:5xZ on owner order ("Remove now"), post-resolution: this slot held
+# FAMILY_HOLD_RX — the Avengers-Doomsday ENTRY freeze (owner package-A ruling 2026-12-26
+# ~23:1xZ, commit 5ca0611) guarding slug-blind sibling bands while the family rode to its
+# Sun 2026-12-27 12:00Z resolution. Markets have exited the universe; do NOT re-add without
+# a fresh owner ruling. NOTE: the HOLD exception itself is untouched — it governed our held
+# instruments through claim/settlement and never constrained anything else.]
 NOW = datetime.datetime.now(datetime.timezone.utc)
 DRY = "--dry-run" in sys.argv
 CUSHION = 20.0             # ×2 owner 2026-12-25 (×3 moderated: no deposit)
@@ -314,8 +312,6 @@ def hunt(vel_floor, hrs_lo=12.0, hrs_hi=96.0):
             q = str(m.get("question") or "")
             if excl(q):
                 continue
-            if FAMILY_HOLD_RX.search(q):
-                continue    # family-hold guard — sunset Sun 12:00Z (see constant comment)
             if m.get("slug") in held_slugs:
                 continue
             try:
