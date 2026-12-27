@@ -288,7 +288,9 @@ def build(out_path):
     # series clip below the floor BY DESIGN. Panels 3–4 keep their own scales (a4 carries
     # an explicit ylim above; a3 keeps its P&L twin-axis autoscale). Style lives here per
     # the common_requests convention so reruns stay identical.
-    Y_FLOOR_TOP2 = 5200.0
+    # Rev 2 (owner, ~18:2xZ same evening): floor raised 5200 -> 5400 — tighter framing of
+    # the recent era per the follow-up request.
+    Y_FLOOR_TOP2 = 5400.0
     a1.set_ylim(bottom=Y_FLOOR_TOP2)
     a2.set_ylim(bottom=Y_FLOOR_TOP2)
 
