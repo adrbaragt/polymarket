@@ -75,8 +75,13 @@ Two identities govern every decision:
 A leg enters the candidate set only if **all** gates pass:
 
 1. **Side:** the near-certain side only — entry cost (worst-case maker fill price)
-   in **[0.90, 0.98]** *(floor amended 0.93 → 0.90, owner ruling 2026-12-25: diversification
-   away from a 40% BTC concentration; opens GEO/OTHER/BO/GPU candidates at lower yield/day)*.
+   in **[floor(horizon), 0.98]**. The floor is **horizon-aware** since the S1 program
+   (§11, encoded 2026-12-27): ≤24h to resolution → **0.90** · 24–48h → **0.95** ·
+   >48h → **0.97** · unknown → 0.95; a live calibration-breaker alert adds **+0.02¢**
+   (fail-safe tighter-only, capped at 0.98). *(Floor lineage: flat 0.93 → 0.90 owner
+   ruling 2026-12-25, diversification away from a 40% BTC concentration; flat → horizon-
+   aware under S1/A1, grounded in ladder-store calibration — losses at 0.80–0.90 appear
+   by T−48h while ≥0.90 stays zero-loss at both horizons.)*
    Never buy a cheap YES longshot (R6/stat §3).
 2. **Return band:** total gross return `(1−cost)/cost` between **1.5% and 11%**
    *(cap raised 4.5→11 in tandem with the 0.90 floor, owner 2026-12-25 — the return at the
@@ -301,6 +306,11 @@ list silently drops whole fills. Reconcile against (a) `get_order(id)` (still re
   price-trigger alerts with once-per-print-date semantics for external series (Ornn).
 - **Milestone studies:** any "is there an edge in X?" hunch converts to a data ledger
   (nightly capture, fixed day-1/5/10/20/30 report cadence) before a single dollar moves.
+- **Ground-truth graders feed the gates:** every measured family gets a daily auto-grader
+  against the ladder store (first instance: `ladder/calibrate.py`, S1 program §11 — grades
+  newly resolved legs into `out/calibration_ledger.csv`, recomputes cell win-rates, and arms
+  the hygiene cron's floor-tightening breaker). Sleeves earn evidence gates, not anecdotes;
+  re-grade triggers are dated (temps family: ~7d depth ≈ Jan 3).
 - **Bounded self-judging pilots** (§5.5): when a new family gets a "maybe", it gets hard
   caps, kill rules, a fixed end-date, a daily report, and a verdict line that can only be
   KEEP-capped or RETIRE — never "extend because it's early".
@@ -325,6 +335,13 @@ list silently drops whole fills. Reconcile against (a) `get_order(id)` (still re
   most 1 per 12h (state in /tmp/opencode/hygiene_state.json); every message carries the
   post-run cash state (pinned · unpinned · raw). Verified by simulation: activity→idle sends
   at +2h then +14h; cold start sends at +0h then +12h/+24h; mixed sequences respect both rules.
+  **S1 program gates (encoded 2026-12-27, owner-approved sequence; doctrine §11):** hunts and
+  the R2 place-time recheck apply the horizon-aware entry floor (§4 gate 1) instead of the flat
+  0.90; redeploy orders candidates by *measured* cell edge (rolling calibration ledger) ahead of
+  raw velocity within each family block (GPU→non-crypto→crypto diversification order untouched);
+  every cycle reads `/tmp/opencode/calibration_alert.json` and adds +0.02¢ to all floors while an
+  alert is live (breaker notice sent once per distinct alert via `hygiene_state.json`); and every
+  successful placement appends an entry-cell attribution row to `out/entry_cells.jsonl`.
 
 ---
 
@@ -692,3 +709,111 @@ past incident already covers the failure mode.
 - **Noise fix:** at the 2-hourly cadence the R11 idle notice would fire up to 12×/day during quiet stretches. Now throttled via hygiene_state.json: the first idle after any activity (deploy/cancel) always notifies; consecutive idles send at most one per 12h. Simulation-verified (three scenarios) before shipping.
 - **Cash state:** every Telegram (cancel, normal-tier deploy, relaxed-tier deploy, idle) now appends `cash after run: pinned $P · unpinned $U (raw $R)`, computed fresh at message time so deploy notices reflect post-placement cash.
 - Note: the preceding commit (feec239) carried the cron change under a message claiming doctrine sync; this commit adds the doctrine text it referenced (anchor mismatch on the first attempt — "before armed" vs the file's "before being armed").
+
+### 2026-12-27 (~20:5x–21:5x Z) — Owner directive: "Run your recommended sequence" — S1 late-window carry program landed end-to-end (§11)
+- **Authority:** owner approved the full A3→B4→A1→A2→C1/C2→B5 build sequence off the ladder-store analysis (`out/ladder_store_analysis_20261227.md`, committed `f5bb1e9`) with the instruction to document it thoroughly — this section pair (§10 entry + new §11) IS that documentation. A1's tightening floors were included in the approved sequence explicitly ("encode the floors ... once we know fills are real" ordering preserved).
+- **Landed, in sequence order:**
+  - **A3 grader** `ladder/calibrate.py`: daily auto-grader over `ladders.db` (read-only), seeds/appends `out/calibration_ledger.csv` idempotent by market_id; first run graded **1,652 legs in 5.7s**; rolling cell table printed each run; crontab `33 4 * * *` appended after R10 backup (`/tmp/opencode/crontab_backup_20261227_2100.txt`).
+  - **B4 fill study** `ladder/fill_study.py` → `out/fill_study_20261227.csv`: virtual-entry fill rates + adverse-selection split (numbers in §11.3). Headline: fat zone fills readily (touch 75%), core zone ~4× scarcer than assumed (touch 23%).
+  - **A1/A2/C1/C2 engine encoding** — six surgical edits to `order_hygiene_cron.py` against the then-current file (another session had restructured it same-day; anchors re-read and the atomic assert-failure on stale text disclosed below): S1 constants block (`CAL_ALERT`/`band_name`/`horizon_floor`/ledger-edge loader) · C1 one-shot breaker Telegram (state-guarded) · hunt() horizon-aware floor · deploy() `_fails` band dimension carrying floor detail · cell-edge ordering inside family blocks · C2 attribution append after CONFIRM. Pre-edit backup `.bak-20261227-preS1Program`; `ast.parse` clean; **dry-run verified end-to-end** (candidate flowed hunt→sort→R2→would-place; no writes, no TG).
+  - **B5 latency probe** `ladder/latency_probe.py` → `out/latency_study_20261227.csv`: Binance 5-min klines ⋈ store midpoints around ≥0.75% moves vs quiet baseline (numbers in §11.4). Verdict: SNAP regime — do not plan on stale-quote capture.
+- **Incident disclosed (first attempt):** the six-edit patcher asserted on a stale anchor — the cron had been rewritten between plan and apply (family-guard removal + triple hardening commits). Nothing was written (write happens only after ALL asserts pass); anchors were re-derived from the live file, style-matched to the other session's diagnostics, and re-applied. No bad state ever reached git or cron.
+- **Bug disclosed (B5 verification):** the first latency run reported a vacuous "quiet baseline n=0"; instrumented diagnosis found a seconds-vs-milliseconds unit mix in the quiet-loop bounds (loop never iterated; the MOVE path was unaffected because kline timestamps are natively ms). Fixed with explicit ×1000 conversions + a code comment; the fixed run produced the numbers quoted in §11.4. Lesson folded into the house pattern: *a suspiciously empty control group is a bug report, not a finding.*
+- **Artifacts:** `ladder/calibrate.py`, `ladder/fill_study.py`, `ladder/latency_probe.py`, `out/calibration_ledger.csv` (rolling, grows daily), `out/fill_study_20261227.csv`, `out/latency_study_20261227.csv`, `out/entry_cells.jsonl` (created on first live placement), `/tmp/opencode/calibration_alert.json` (absent = clean). Doctrine sync: §4 gate 1 now states the horizon-aware floor; §7 gains the grader bullet + the hygiene-cron S1 gates sentence; §11 carries the program spec.
+- **Standing rules created:** manual/off-engine placements inside the S1 bands MUST append `out/entry_cells.jsonl` rows (attribution completeness); breaker alerts expire after 7d and need human re-confirmation before their tighten lifts; temps-family re-grade due at ~7d family depth (~Jan 3) per the graded verdict of record.
+
+---
+
+## 11. S1 — Late-window high-certainty carry program (chartered 2026-12-27, owner-approved)
+
+The doctrine's core trade — buy near-certain dated legs maker-side, harvest convergence — gets
+its first **fully instrumented** form: every gate grounded in ground-truth measurements from the
+ladder store, a daily grader keeping those measurements fresh, and a circuit breaker that tightens
+automatically when reality disagrees with the calibration.
+
+### 11.1 Why this program (evidence base)
+
+The ladder store (`ladder/data/ladders.db`, collector since Dec-12; 1.69M snapshots by Dec-27)
+supplies mechanical ground truth: for every resolved leg we know the book at T−24h±4h and T−48h±4h.
+The 2026-12-27 analysis pass (1,652 graded crypto legs) established the danger gradient that
+shapes everything below:
+
+- **T−24h cells:** every band ≥0.80 zero losses (baseline pass n=211 ⇒ Wilson per-leg loss-rate
+  ceiling ≈1.7% even in-sample — the honest bound the breaker exists to respect). All ≥0.90 bands
+  100% win.
+- **T−48h cells:** first losses appear at **0.80–0.90** (93.3% win there); every band ≥0.90 stays
+  100%. Loss onset migrates *inward* as distance grows ⇒ farther horizons demand more certainty.
+- **Grader-window restatement** (calibrate.py's stricter "last snapshot inside ±4h window" rule,
+  seeded run 2026-12-27): t24 0.90–0.95 100% (n=5) · 0.95–0.97 100% (n=13) · 0.97–0.99 100% (n=21) ·
+  ≥0.99 100% (n=170) · 0.80–0.90 100% (n=13); t48 0.90–0.95 100% (n=15) · 0.95–0.97 100% (n=14) ·
+  0.97–0.99 100% (n=52) · ≥0.99 100% (n=65) · 0.80–0.90 **93.3%** (n=15). Cell definitions differ
+  slightly from the analysis-pass counts (window-snapshot vs last-observation-per-market); both
+  tell the same story and the grader's numbers are the ones the engine reads.
+
+### 11.2 Encoded gates (what the engine does now)
+
+| Component | Rule | Source |
+|---|---|---|
+| **A1 horizon-aware floor** | ≤24h→0.90 · 24–48h→0.95 · >48h→0.97 · unknown→0.95; enforced in hunt() AND the R2 place-time recheck (with `_fails` detail naming floor + horizon) | §11.1 gradient |
+| **A2 cell-edge ranking** | within each family block (GPU→nc→crypto order preserved), candidates sort by measured ledger edge (win% − mean bid, n≥5 cells) ahead of raw velocity | grader ledger |
+| **C1 circuit breaker** | `calibrate.py` writes `/tmp/opencode/calibration_alert.json` if ANY loss lands in a historically-clean band (≥0.90) at either horizon; hygiene cron adds **+0.02¢** to every floor while the alert is live (TTL 7d; tighter-only, capped 0.98; one Telegram per distinct alert; human re-confirm required after expiry) | fail-safe asymmetry |
+| **C2 entry-cell attribution** | every successful placement appends `{ts, tier, tok, q, px, shares, usd, hrs_at_entry, band, tail, verdict}` to `out/entry_cells.jsonl` — feeds realized %/day-per-cell reporting beside the §9 banked tracker | measurement loop |
+
+Current measured edges feeding A2 (seed ledger): 0.90–0.95 **+7.2pp** · 0.95–0.97 +3.8pp ·
+0.97–0.99 +1.8pp · ≥0.99 +0.4pp (chasers rank last by design; 0.80–0.90 shows +11.3pp but sits
+below the floor at >24h horizons where the losses live — the floor governs, the edge only orders).
+
+### 11.3 Fill economics (B4, `fill_study.py`, 2026-12-27)
+
+Virtual bids at touch/−1¢/−2¢ on first eligible two-sided snapshot (bid ∈ [0.90,0.98], 12–48h fuse);
+"fill" = later ask crossing our level — an **upper bound** (queue position unobservable):
+
+| Zone | entries | touch | −1¢ | −2¢ | median h-to-fill (touch) |
+|---|---|---|---|---|---|
+| 0.90–0.95 (fat) | 52 | **75.0%** | 63.5% | 53.8% | 0.25h |
+| 0.95–0.98 (core) | 87 | **23.0%** | 14.9% | 10.3% | 3.25h |
+
+- The old 30–60% fill assumption was **conservative for the fat zone** (75% measured) and
+  **optimistic for the core zone** (23%) ⇒ capital efficiency in the core band is ~4× scarcer
+  than modeled; prioritize fat-zone 12–48h entries when supply allows.
+- **Adverse selection measured:** loser legs filled 100% vs winners 74.5% at touch in the fat zone
+  (tiny loser n — directionally alarming, statistically thin); zero losers ever entered the ≥0.95
+  band. Treat resting-bid optimism with the humility the number deserves.
+- Re-run cadence: weekly until 200+ entries per zone, then monthly (`python3 ladder/fill_study.py`).
+
+### 11.4 Repricing latency (B5, `latency_probe.py`, 2026-12-27)
+
+BTCUSDT 5-min candles ⋈ nearest-ATM BTC daily books; 24 move events ≥0.75%/candle over Dec 12–27,
+120 quiet pseudo-events as baseline:
+
+- **MOVE:** 24/24 books responded (>0.5¢ midpoint move within 30min); **median 92% of the 30-min
+  response absorbed within ~5 min** (p25 64%); direction agreement 20/24; median |Δmid| 9.0¢.
+- **QUIET:** books still drift (median |Δ30min| 2.9¢) — resting quotes get nibbled by ordinary
+  flow, not just informed flow.
+- **Verdict: SNAP regime.** The venue reprices essentially at information speed relative to our
+  observation cadence; there is no systematic stale-quote window to harvest. Operating consequences:
+  (1) passive liquidity must be **pre-positioned**, never reactive to spot moves (R2's skip-not-chase
+  already forbids chasing — B5 explains *why* it's right); (2) fast information arrival + B4's
+  loser-fill signal jointly justify the floor/breaker tightness; (3) do NOT build a move-triggered
+  quoting bot. Caveat of record: snapshot cadence ~5 min bounds granularity — "absorbed in 5 min"
+  means lag ≲ 1–2 gaps, not necessarily seconds.
+
+### 11.5 Yield expectations (honest version)
+
+Per-deployed-dollar estimates (0.5–1.2%/day carried forward from the analysis pass) survive B4/B5
+with a **composition correction**: expect realized returns concentrated in fat-zone (0.90–0.95)
+12–48h entries that actually fill; core-zone clips tie up capital at ~23% touch-fill economics.
+Supply, not strategy quality, remains the binding constraint — at analysis time only ~76 of 2,652
+open legs sat inside the 0.85–0.98 band. The C2 attribution file turns these estimates into booked
+per-cell dollars within weeks; the weekly compounding audit (R4) prices the portfolio-level result.
+Do not quote S1 yield without the fill caveat attached.
+
+### 11.6 Operating rules
+
+1. Grader runs daily 04:33 UTC; breaker alerts self-expire (7d) but require human re-confirmation
+   before their tighten lifts — silence ≠ clearance forever.
+2. Manual placements in S1 bands append `out/entry_cells.jsonl` (same schema as engine rows).
+3. Override precedent stands (§10): owner orders may cross any gate, logged there, never absorbed.
+4. Temps family: NO carry sleeve (graded verdict of record, `out/ladder_store_analysis_20261227.md`);
+   re-grade at ~7d family depth (~Jan 3) for the deferred longer-horizon dispersion question.
+5. Any new family gets the same treatment before capital: calibrate → fill-study → encode or decline.

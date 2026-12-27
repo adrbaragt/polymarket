@@ -78,6 +78,78 @@ CRYPTO_MARKET_RX = re.compile(r"\b(bitcoin|btc|ethereum|eth|ether|solana|ripple|
 VEL_NORMAL = 0.5
 VEL_RELAXED = 0.5
 
+# ================= S1 late-window carry program (owner-approved 2026-12-27; doctrine §11) ====
+# Ground-truth calibration over the ladder store (1,652 graded legs, analysis pass 2026-12-27):
+# zero-loss cells decay outward with horizon distance -> horizon-aware entry floors (A1);
+# measured per-band edges drive candidate ranking (A2); calibrate.py's circuit-breaker alert
+# tightens every floor while live (C1, fail-safe direction); successful placements append an
+# entry-cell attribution row for realized %/day-per-cell reporting (C2).
+CAL_ALERT = "/tmp/opencode/calibration_alert.json"
+ENTRY_CELLS = os.path.join(HERE, "..", "out", "entry_cells.jsonl")
+
+def _load_cal_alert():
+    try:
+        a = json.load(open(CAL_ALERT))
+        if time.time() - float(a.get("ts", 0)) < float(a.get("ttl_s", 7 * 86400)):
+            return a
+    except Exception:
+        pass
+    return None
+
+CAL_ALERT_ACTIVE = _load_cal_alert()
+CAL_TIGHTEN = float(CAL_ALERT_ACTIVE.get("tighten", 0.02)) if CAL_ALERT_ACTIVE else 0.0
+
+def band_name(x):
+    if x is None: return ""
+    if x < 0.50: return "<0.50"
+    if x < 0.80: return "0.50-0.80"
+    if x < 0.90: return "0.80-0.90"
+    if x < 0.95: return "0.90-0.95"
+    if x < 0.97: return "0.95-0.97"
+    if x < 0.99: return "0.97-0.99"
+    return ">=0.99"
+
+def horizon_floor(hrs):
+    """A1 floors from the calibrated danger gradient: <=24h -> 0.90 (zero-loss cell n=211);
+    24-48h -> 0.95 (loss onset observed at 0.80-0.90 by T-48h); >48h -> 0.97; unknown -> 0.95.
+    A live calibration alert adds CAL_TIGHTEN (tighter-only; capped at the 0.98 ceiling)."""
+    if hrs is None:
+        base = 0.95
+    elif hrs <= 24:
+        base = 0.90
+    elif hrs <= 48:
+        base = 0.95
+    else:
+        base = 0.97
+    return round(min(base + CAL_TIGHTEN, 0.98), 4)
+
+def _ledger_cell_edges():
+    """A2 prior: measured edge (win% - mean bid) per band from the rolling ledger (n>=5)."""
+    try:
+        import csv as _csv
+        with open(os.path.join(HERE, "..", "out", "calibration_ledger.csv")) as f:
+            rows = list(_csv.DictReader(f))
+    except Exception:
+        return {}
+    agg = {}
+    for r in rows:
+        for bk, vk in (("t24_band", "t24_bid"), ("t48_band", "t48_bid")):
+            b = (r.get(bk) or "").strip()
+            if not b:
+                continue
+            try:
+                bidv = float(r.get(vk) or 0.0)
+            except Exception:
+                bidv = 0.0
+            a = agg.setdefault(b, [0, 0, 0.0])
+            a[0] += 1; a[1] += int(str(r.get("win")) == "1"); a[2] += bidv
+    return {b: (w / n - s / n) for b, (n, w, s) in agg.items() if n >= 5}
+
+CELL_EDGES = _ledger_cell_edges()
+
+def cell_edge(r):
+    return CELL_EDGES.get(band_name(r.get("bb")), 0.0)
+
 def jget(u, p=None):
     url = u + ("?" + urllib.parse.urlencode(p) if p else "")
     try:
@@ -125,6 +197,27 @@ c, funder = rp.client()
 
 # --- owner ruling 2026-12-26: cash state in every Telegram + idle-notice throttle ---
 STATE = "/tmp/opencode/hygiene_state.json"
+
+# C1 breaker notice (S1 program): one Telegram per distinct live alert, state-guarded.
+if CAL_ALERT_ACTIVE:
+    try:
+        _stc = json.load(open(STATE))
+    except Exception:
+        _stc = {}
+    _ats = CAL_ALERT_ACTIVE.get("ts", "")
+    if _stc.get("cal_alert_notified") != _ats:
+        try:
+            rp.telegram(f"⚠️ CALIBRATION BREAKER ACTIVE (S1 program): calibrate.py found "
+                        f"{CAL_ALERT_ACTIVE.get('loss_count', '?')} loss(es) in historically clean cells — "
+                        f"entry floors tightened +{CAL_TIGHTEN*100:.0f}c until alert expiry/TTL review. "
+                        f"See /tmp/opencode/calibration_alert.json.")
+        except Exception:
+            pass
+        _stc["cal_alert_notified"] = _ats
+        try:
+            json.dump(_stc, open(STATE, "w"))
+        except Exception:
+            pass
 def load_state():
     try:
         return json.load(open(STATE))
@@ -335,7 +428,7 @@ def hunt(vel_floor, hrs_lo=12.0, hrs_hi=96.0):
                 if not bids or not asks:
                     continue
                 bb, bd = bids[0]; ba = asks[0][0]
-                if not (0.90 <= bb <= 0.98):   # band floor 0.93→0.90, owner ruling 2026-12-25 (§4/§10)
+                if not (horizon_floor(hrs) <= bb <= 0.98):   # S1/A1 horizon-aware floors (was flat 0.90; lineage: 2026-12-25 band floor, 2026-12-27 calibrated floors, doctrine §11)
                     continue
                 tot = (1 - bb) / bb * 100; vel = tot / (hrs / 24); spr = ba - bb
                 if vel < vel_floor:
@@ -363,9 +456,11 @@ def deploy(rows, budget, tag):
     # re-ordering never forces a sub-band trade; thin/absent nc candidates simply
     # let crypto fill the remainder.
     def _nc(r): return not str(r["tail"]).startswith(("BTC", "ETH"))
-    rows = (sorted([r for r in rows if r["tail"] == "GPU"], key=lambda r: -r["vel"])
-            + sorted([r for r in rows if _nc(r) and r["tail"] != "GPU"], key=lambda r: -r["vel"])
-            + sorted([r for r in rows if not _nc(r)], key=lambda r: -r["vel"]))
+    # S1/A2: within each family block, prefer measured-edge cells (ledger) over pure velocity
+    _sk = lambda r: (-cell_edge(r), -r["vel"])
+    rows = (sorted([r for r in rows if r["tail"] == "GPU"], key=_sk)
+            + sorted([r for r in rows if _nc(r) and r["tail"] != "GPU"], key=_sk)
+            + sorted([r for r in rows if not _nc(r)], key=_sk))
     for r in rows:
         if budget < MIN_CLIP:
             break
@@ -406,7 +501,8 @@ def deploy(rows, budget, tag):
         # degraded — the reach-$52k gate-flicker incident exposed that bare "R2 degraded" hides
         # band vs spread vs depth vs velocity, costing diagnostics every time it fires.
         _fails = []
-        if not (0.90 <= bb <= 0.98): _fails.append(f"band bb={bb:.3f}")
+        _hf = horizon_floor(r.get("hrs"))
+        if not (_hf <= bb <= 0.98): _fails.append(f"band bb={bb:.3f} <floor {_hf:.3f}@{r.get('hrs')}h")
         if not (1.5 <= tot <= 11.0): _fails.append(f"tot={tot:.2f}%")
         if not (spr <= 0.02): _fails.append(f"spr={spr * 100:.1f}c")
         if not (bd >= 40): _fails.append(f"depth={bd:.0f}<40")
@@ -446,6 +542,15 @@ def deploy(rows, budget, tag):
             except Exception as _ve:
                 _verdict = f"VERIFY-ERROR ({str(_ve)[:40]})"
             note(f"[{tag}] CONFIRM oid={str(oid)[:18]}... -> {_verdict}")
+            # C2 (S1 program): entry-cell attribution row for realized %/day-per-cell reporting
+            try:
+                with open(ENTRY_CELLS, "a") as ef:
+                    ef.write(json.dumps({"ts": NOW.strftime("%Y-%m-%dT%H:%M:%SZ"), "tier": tag,
+                        "tok": str(r["tok"]), "q": r["q"][:56], "px": bb, "shares": shares,
+                        "usd": round(shares * bb, 2), "hrs_at_entry": r.get("hrs"),
+                        "band": band_name(bb), "tail": r["tail"], "verdict": _verdict.split(" ")[0]}) + "\n")
+            except Exception:
+                pass
             placed.append((r["q"], shares, bb, vel, clip))
             budget -= clip
         time.sleep(0.5)
