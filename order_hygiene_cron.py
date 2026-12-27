@@ -259,20 +259,46 @@ for tok, meta in tracked.items():
     if d.get("slug"):
         held_slugs.add(str(d.get("slug")))
 
-# crypto-cap attribution (owner ruling 2026-12-27): resting BUY orders add remaining cost to
-# their market's slug bucket (cid->slug resolved once per distinct condition, cached).
+# Attribution block (owner ruling 2026-12-27; EXTENDED same day via "go for the plan").
+# Resting BUY orders feed TWO ledgers:
+#   (a) spend_by_slug — per-market exposure for the crypto 5%-of-TV cap gate;
+#   (b) tail_cost — driver x direction scenario buckets, now WALLET-WIDE (every resting order,
+#       not just engine-tracked). Closes the phantom-headroom blind spot found 2026-12-27:
+#       another session's $701 of GPU clips were invisible to the 20% bucket governor while
+#       the engine believed it had $772 of room (truth: ~$71). Unmappable orders are counted
+#       and disclosed, never silently dropped. Tracked tokens skip here (§3's own loop already
+#       attributed them — no double counting). SELL-side orders remain out of scope (none exist).
 _spent_cid_cache = {}
+_attr_unmapped = 0; _attr_tracked_skip = 0; _attr_added = 0.0
 for _o in oo2:
     if _o.get("side") != "BUY":
+        continue
+    if str(_o.get("asset_id")) in tracked:
+        _attr_tracked_skip += 1
         continue
     _cid = str(_o.get("market") or "")
     if _cid not in _spent_cid_cache:
         _g = jget(f"{G}/markets", {"condition_ids": _cid})
-        _spent_cid_cache[_cid] = str(_g[0].get("slug")) if isinstance(_g, list) and _g and _g[0].get("slug") else ""
+        _m = (_g[0] if isinstance(_g, list) and _g else {}) or {}
+        try:
+            _outs = json.loads(_m.get("outcomes") or "[]"); _toks = json.loads(_m.get("clobTokenIds") or "[]")
+        except Exception:
+            _outs, _toks = [], []
+        _spent_cid_cache[_cid] = (str(_m.get("slug") or ""), str(_m.get("question") or ""), dict(zip(_toks, _outs)))
         time.sleep(0.1)
-    _sl = _spent_cid_cache[_cid]
+    _sl, _q_m, _t2o = _spent_cid_cache[_cid]
+    _rem_px = (float(_o["original_size"]) - float(_o.get("size_matched") or 0)) * float(_o["price"])
     if _sl:
-        spend_by_slug[_sl] = spend_by_slug.get(_sl, 0.0) + (float(_o["original_size"]) - float(_o.get("size_matched") or 0)) * float(_o["price"])
+        spend_by_slug[_sl] = spend_by_slug.get(_sl, 0.0) + _rem_px
+    _outcome = _t2o.get(str(_o.get("asset_id")))
+    if _outcome is None or not _q_m:
+        _attr_unmapped += 1
+        continue
+    _t = tail_of(_q_m, _outcome)
+    tail_cost[_t] = tail_cost.get(_t, 0.0) + _rem_px
+    _attr_added += _rem_px
+note(f"[tails] wallet-wide attribution: +${_attr_added:,.2f} across {len(oo2) - _attr_tracked_skip - _attr_unmapped} resting orders"
+     f" (tracked-skipped {_attr_tracked_skip}, unmappable {_attr_unmapped})")
 
 # ---------------------------------------------------------------- 4. hunt
 def hunt(vel_floor, hrs_lo=12.0, hrs_hi=96.0):
@@ -379,8 +405,18 @@ def deploy(rows, budget, tag):
         tot = (1 - bb) / bb * 100; spr = ba - bb
         hrs = r["hrs"]
         vel = tot / (hrs / 24)
-        if not (0.90 <= bb <= 0.98 and 1.5 <= tot <= 11.0 and spr <= 0.02 and bd >= 40 and vel >= (VEL_NORMAL if tag == "normal" else VEL_RELAXED)):   # band floor 0.93→0.90 + tot cap 5→11 tandem (owner 2026-12-25, §4/§10)
-            note(f"[skip {tag}] {r['q'][:44]} — R2 degraded")
+        # R2 re-verification at place time (band floor 0.93→0.90 + tot cap 5→11 tandem, owner
+        # 2026-12-25 §4/§10). OWNER 2026-12-27 "go for the plan": enumerate WHICH dimension
+        # degraded — the reach-$52k gate-flicker incident exposed that bare "R2 degraded" hides
+        # band vs spread vs depth vs velocity, costing diagnostics every time it fires.
+        _fails = []
+        if not (0.90 <= bb <= 0.98): _fails.append(f"band bb={bb:.3f}")
+        if not (1.5 <= tot <= 11.0): _fails.append(f"tot={tot:.2f}%")
+        if not (spr <= 0.02): _fails.append(f"spr={spr * 100:.1f}c")
+        if not (bd >= 40): _fails.append(f"depth={bd:.0f}<40")
+        if not (vel >= (VEL_NORMAL if tag == "normal" else VEL_RELAXED)): _fails.append(f"vel={vel:.2f}<floor")
+        if _fails:
+            note(f"[skip {tag}] {r['q'][:44]} — R2 degraded: " + ", ".join(_fails))
             continue
         if any(str(o.get("asset_id")) == str(r["tok"]) for o in c.get_open_orders()):
             note(f"[skip {tag}] {r['q'][:44]} — already resting")
@@ -402,6 +438,18 @@ def deploy(rows, budget, tag):
             t2[str(r["tok"])] = {"label": f"{r['q'][:38]} (${clip:.0f})", "placed_px": bb}
             json.dump(t2, open(TRACKED, "w"), indent=1)
             note(f"[{tag}] PLACED {r['q'][:48]} {shares} sh @ {bb} (${clip:.2f}, {vel:.2f}%/d)")
+            # OWNER 2026-12-27 "go for the plan": confirm-then-log (Sat 09:10Z lesson — a logged
+            # PLACED amid auth noise was later proven a FILLED order; rp.place's hidden POLY_1271→
+            # version-3 retry means success/failure signals alone can mislead. Cheap truth probe:
+            # is the token on the book 2s later? NOT-ON-BOOK ≠ rejection (could be instant fill);
+            # reconciliation authority remains the next tick's venue scan + positions endpoint.)
+            time.sleep(2)
+            try:
+                _live = {str(_x.get("asset_id")) for _x in c.get_open_orders()}
+                _verdict = "RESTING-CONFIRMED" if str(r["tok"]) in _live else "NOT-ON-BOOK (instant fill or rejection — reconcile via positions/next tick)"
+            except Exception as _ve:
+                _verdict = f"VERIFY-ERROR ({str(_ve)[:40]})"
+            note(f"[{tag}] CONFIRM oid={str(oid)[:18]}... -> {_verdict}")
             placed.append((r["q"], shares, bb, vel, clip))
             budget -= clip
         time.sleep(0.5)
