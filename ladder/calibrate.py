@@ -22,6 +22,46 @@ ALERT = "/tmp/opencode/calibration_alert.json"
 ALERT_TTL_S = 7 * 86400
 TIGHTEN = 0.02   # floor raise applied by the hygiene cron while an alert is live
 
+# ---- S2 fat-zone graduation tracker (owner-approved 2026-12-27; doctrine §11.6 rule 6) ----
+# Joins engine entry-attribution rows (out/entry_cells.jsonl, written by order_hygiene_cron.py)
+# back to mechanical resolutions via CLOB token IDs, and reports per-band graduated W/L.
+# Fat zone (0.90-0.95) phase-in ends at ~GRAD_N resolved legs -> one-shot Telegram proposal
+# for owner ruling (promote clip $100->core scale, or continue phase-in on losses).
+ENTRY_CELLS = os.environ.get("S1_ENTRY_CELLS", os.path.join(HERE, "..", "out", "entry_cells.jsonl"))
+GRAD_STATE = os.environ.get("S1_GRAD_STATE", "/tmp/opencode/graduation_state.json")
+GRAD_N = 10
+FAT_BAND = "0.90-0.95"
+TG_ENV = os.path.expanduser("~/.config/opencode-telegram-bot/.env")  # same creds as order_watch.py
+
+
+def _tg_env(key):
+    try:
+        for line in open(TG_ENV):
+            line = line.strip()
+            if line.startswith(key + "=") and not line.startswith("#"):
+                return line.split("=", 1)[1].strip().strip('"').strip("'")
+    except OSError:
+        pass
+    return None
+
+
+def telegram_note(text):
+    """House-style notify (same env-file pattern as order_watch.py). Suppressed by S1_NO_TG=1."""
+    import urllib.request, urllib.parse
+    if os.environ.get("S1_NO_TG"):
+        print("[test-mode] telegram suppressed:", text[:90]); return False
+    token = _tg_env("TELEGRAM_BOT_TOKEN")
+    chat = (_tg_env("TELEGRAM_ALLOWED_USER_ID") or _tg_env("TELEGRAM_HOME_CHANNEL")
+            or (_tg_env("TELEGRAM_ALLOWED_USERS") or ",").split(",")[0])
+    if not token or not chat:
+        print("no telegram credentials; notification not sent"); return False
+    data = urllib.parse.urlencode({"chat_id": chat, "text": text}).encode()
+    req = urllib.request.Request(f"https://api.telegram.org/bot{token}/sendMessage", data=data)
+    try:
+        return bool(json.load(urllib.request.urlopen(req, timeout=30)).get("ok"))
+    except Exception as e:
+        print("telegram error:", str(e)[:120]); return False
+
 COLS = ["graded_at", "market_id", "family", "question", "win", "final_band", "final_bid",
         "t24_band", "t24_bid", "t48_band", "t48_bid", "hrs_final_to_res"]
 # monitoring cells that were zero-loss in the baseline pass
@@ -67,6 +107,84 @@ def pick_window(snaps, res_t, lo, hi):
     return best
 
 
+def graduation_report():
+    """S2 tracker: per-band graduated W/L from entry attribution ⋈ mechanical resolutions."""
+    if not os.path.exists(ENTRY_CELLS):
+        print("graduation: no entry-cell attribution file yet (created at first engine placement)")
+        return
+    rows = []
+    try:
+        with open(ENTRY_CELLS) as f:
+            for ln in f:
+                ln = ln.strip()
+                if ln:
+                    try:
+                        rows.append(json.loads(ln))
+                    except Exception:
+                        pass
+    except Exception as e:
+        print("graduation: cannot read attribution file:", str(e)[:80]); return
+    if not rows:
+        print("graduation: attribution file empty"); return
+    # token -> win map from closed markets (same ground truth the grader uses)
+    tok2win = {}
+    try:
+        con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True, timeout=60)
+        for mkt, toks_raw, win_raw in con.execute("""SELECT market_id, clob_token_ids,
+                CAST(json_extract(resolved_prices,'$[0]') AS REAL)
+                FROM markets WHERE status='closed' AND resolved_prices IS NOT NULL"""):
+            w = int((win_raw or 0) >= 0.5)
+            try:
+                for t in json.loads(toks_raw or "[]"):
+                    tok2win[str(t)] = w
+            except Exception:
+                pass
+        con.close()
+    except Exception as e:
+        print("graduation: token map unavailable:", str(e)[:80]); return
+    stats = {}   # band -> [resolved, open, wins, losses]
+    for r in rows:
+        b = str(r.get("band") or "?")
+        s = stats.setdefault(b, [0, 0, 0, 0])
+        hit = tok2win.get(str(r.get("tok")))
+        if hit is None:
+            s[1] += 1
+        else:
+            s[0] += 1
+            if hit: s[2] += 1
+            else: s[3] += 1
+    print("graduated placements by entry band (resolved W/L | still open):")
+    for b, (nres, nopen, w, l) in sorted(stats.items()):
+        print(f"  {b:9s}: {w}W/{l}L resolved (n={nres}) | open {nopen}")
+    fs = stats.get(FAT_BAND, [0, 0, 0, 0])
+    nres = fs[0]
+    print(f"S2 graduation ({FAT_BAND}): {nres}/{GRAD_N} resolved legs — "
+          f"{fs[2]}W/{fs[3]}L, {fs[1]} still open (threshold: owner rule ~{GRAD_N})")
+    st = {}
+    try:
+        with open(GRAD_STATE) as f:
+            st = json.load(f)
+    except Exception:
+        st = {}
+    if nres >= GRAD_N and not st.get("grad_notified"):
+        if fs[3] == 0:
+            rec = (f"ALL {nres} CLEAN — recommendation: promote fat-tail clips $100 -> core scale "
+                   f"$200 (§5.1 phase-in guard satisfied). OWNER RULING REQUIRED; no automatic change.")
+        else:
+            rec = (f"{fs[3]} loss(es) present — phase-in CONTINUES at half size; review each loser "
+                   f"against §11 cells before any promotion talk.")
+        ok = telegram_note(f"📐 S2 GRADUATION REVIEW ({FAT_BAND} fat-tail zone): {nres} resolved "
+                           f"attributed legs, {fs[2]}W/{fs[3]}L. {rec} State: {GRAD_STATE}")
+        st.update({"grad_notified": True, "count_at_notify": nres,
+                   "ts": dt.datetime.now(dt.timezone.utc).isoformat(), "tg_sent": bool(ok)})
+        tmp = GRAD_STATE + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(st, f)
+        os.replace(tmp, GRAD_STATE)
+        print(f"graduation threshold crossed — notice {'sent' if ok else 'attempted (see above)'}; "
+              f"state recorded in {GRAD_STATE}")
+
+
 def load_seen():
     if not os.path.exists(LEDGER):
         return set()
@@ -108,7 +226,7 @@ def main():
                          round(hf, 1) if hf is not None else ""])
     con.close()
     if not new_rows:
-        print(f"[{now}] no new resolved legs to grade"); return 0
+        print(f"[{now}] no new resolved legs to grade"); graduation_report(); return 0
     fresh = not os.path.exists(LEDGER)
     with open(LEDGER, "a", newline="") as f:
         w = csv.writer(f)
@@ -152,6 +270,7 @@ def main():
             print(f"  {wk:4s} {bb_:9s}: {100*w/n:5.1f}% | n={n}{star}")
     except Exception as e:
         print("cell-table error:", str(e)[:80])
+    graduation_report()
     return 0
 
 

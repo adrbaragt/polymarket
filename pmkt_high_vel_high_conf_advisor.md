@@ -722,6 +722,11 @@ past incident already covers the failure mode.
 - **Artifacts:** `ladder/calibrate.py`, `ladder/fill_study.py`, `ladder/latency_probe.py`, `out/calibration_ledger.csv` (rolling, grows daily), `out/fill_study_20261227.csv`, `out/latency_study_20261227.csv`, `out/entry_cells.jsonl` (created on first live placement), `/tmp/opencode/calibration_alert.json` (absent = clean). Doctrine sync: §4 gate 1 now states the horizon-aware floor; §7 gains the grader bullet + the hygiene-cron S1 gates sentence; §11 carries the program spec.
 - **Standing rules created:** manual/off-engine placements inside the S1 bands MUST append `out/entry_cells.jsonl` rows (attribution completeness); breaker alerts expire after 7d and need human re-confirmation before their tighten lifts; temps-family re-grade due at ~7d family depth (~Jan 3) per the graded verdict of record.
 
+### 2026-12-27 (~22:2x Z) — S2 fat-zone graduation tracker built into the grader (owner: "Ok build it")
+- **What:** `calibrate.py` gained `graduation_report()` — every daily run joins `out/entry_cells.jsonl` attribution rows back to mechanical resolutions **via CLOB token IDs** (`markets.clob_token_ids`, discovered populated for all 4,461 markets — exact join, no fuzzy question matching), prints per-band graduated W/L + open counts, and tracks the fat-zone phase-in counter toward the owner rule's ~10-resolved-legs graduation threshold.
+- **Notification:** crossing the threshold fires ONE Telegram review request (state in `/tmp/opencode/graduation_state.json`, one-shot keyed on the flag): all-clean → proposal text recommending promotion $100→$200 core scale; any loss → "phase-in CONTINUES, review losers first". Promotion itself is always an owner ruling; the tool proposes, never changes doctrine or clip sizes. Telegram creds follow the house env-file pattern (`~/.config/opencode-telegram-bot/.env`, same as order_watch.py); venue keys remain untouched by this script.
+- **Verification:** three fixture branches exercised against real store tokens with TG suppressed (`S1_NO_TG=1`) and state redirected: sub-threshold (report-only, correct W/L/open split) · threshold-with-loss (continues-phase-in wording, state written) · threshold-all-clean (promotion-proposal wording) · re-run state-guard verified (zero repeat notices). Production run degrades gracefully while the attribution file doesn't exist yet ("created at first engine placement"). No crontab change needed — rides the existing 04:33 UTC line. Doctrine §11.6 rule 6 records the standing behavior.
+
 ---
 
 ## 11. S1 — Late-window high-certainty carry program (chartered 2026-12-27, owner-approved)
@@ -817,3 +822,9 @@ Do not quote S1 yield without the fill caveat attached.
 4. Temps family: NO carry sleeve (graded verdict of record, `out/ladder_store_analysis_20261227.md`);
    re-grade at ~7d family depth (~Jan 3) for the deferred longer-horizon dispersion question.
 5. Any new family gets the same treatment before capital: calibrate → fill-study → encode or decline.
+6. **S2 graduation tracker (built 2026-12-27, rides the daily grader):** every run joins
+   `out/entry_cells.jsonl` attribution rows to mechanical resolutions via CLOB token IDs and
+   reports per-band graduated W/L; crossing ~10 resolved fat-zone legs fires ONE Telegram review
+   request (state `/tmp/opencode/graduation_state.json`) — all-clean proposes promoting clips
+   $100→$200 core scale, any loss continues the half-size phase-in. Promotion is always an owner
+   ruling; the tracker proposes, never changes doctrine or clip sizes automatically.
