@@ -20,6 +20,9 @@ Each entry: what to ask → exact how-to. Keep entries terse and operational.
    2026-12-14 06:10 UTC, so this panel is blank before that (no fabricated history).
 4. **Cash view** — green free/spendable cash (`cash_usdc`) stacked under orange pinned-in-resting-
    orders (`pinned_usdc`; only logged since 2026-12-13 17:09 UTC, older rows blank).
+   **Since owner request 2026-12-27: panels 1–2 carry a FIXED y-floor of 5200** (early
+   low-era history clips below by design; the value lives in `gen_portfolio_chart.py`
+   per the style-lives-in-script convention, so reruns stay identical).
 
 **How to run (one command):**
 ```bash

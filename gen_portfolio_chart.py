@@ -282,6 +282,16 @@ def build(out_path):
             ax.spines[sp].set_visible(False)
     fig.text(0.99, 0.005, f"last: {ts[-1]:%Y-%m-%d %H:%M} UTC | n={len(rows)} rows",
              ha="right", fontsize=7, color="#777777")
+    # OWNER REQUEST 2026-12-27 (~18:2xZ): pin the y-floor at 5200 on the TOP TWO panels
+    # (panel 1 = equity total, panel 2 = adjusted-at-$1) so the recent era fills the frame
+    # instead of autoscaling against the pre-claim low history ($1.7k–$3k era); earlier
+    # series clip below the floor BY DESIGN. Panels 3–4 keep their own scales (a4 carries
+    # an explicit ylim above; a3 keeps its P&L twin-axis autoscale). Style lives here per
+    # the common_requests convention so reruns stay identical.
+    Y_FLOOR_TOP2 = 5200.0
+    a1.set_ylim(bottom=Y_FLOOR_TOP2)
+    a2.set_ylim(bottom=Y_FLOOR_TOP2)
+
     # OWNER SPEC 2026-12-24: tight_layout + bbox_inches="tight" proved unstable on this
     # figure (tight-bbox explosion -> MemoryError at renderer creation); explicit margins
     # give the right-edge annotations their room deterministically.
