@@ -116,6 +116,16 @@ mark-air $` log line tracks the total).
 
 ---
 
+## R4 — Weekly compounding audit (owner green-light 2026-12-27 "Ok do it")
+
+**Ask:** *"run the compounding audit"* · automatic cron `33 9 * * 1` (Monday 09:33 UTC — after weekend settlement waves process).
+
+**What it produces:** `out/compounding_audit.csv` (one row per audit, append-keyed) + `out/compounding_audit.md` (latest snapshot + methodology + decision rules; refreshed idempotently) + a compact TG digest (`--no-tg` suppresses). Measures flow-subtracted paces (panel-3 basis: Equity − seed − net external flows) over 7-day/14-day windows plus the post-largest-deposit era rate (PROVISIONAL until ≥3-day sample); CENTRAL projection rate is SELF-CALIBRATING each week (= trailing 7-day $/day ÷ current equity), anchored against LULL 0.25 %/d (supply-bound floor) and HOT-era rows; forward projections 30/91/182/365 d; **§9 regime test** off `out/realized_tracker.csv` (banked share of banked+unrealized growth: ≥60 % edge-leaning confirmed · 30–60 % mixed · <30 % REGIME WARNING); **falsification signal** = equity vs the PREVIOUS audit's central trajectory (under −10 % two weeks running ⇒ central row declared dead; single-week drawdown > $500 halts extrapolation claims until two clean weeks).
+
+**How to run:** `/usr/bin/python3 /home/hermes/polymarket/compounding_audit.py [--no-tg]`. Stdlib-only, read-only on the book. Installed 2026-12-27 with R10 crontab backup + collision scan (minute :33 was free; effective lines 46→47 verified).
+
+---
+
 ## Conventions applying to all entries
 - Never echo secrets (POLY_PK etc.); state files with keys are gitignored.
 - Chart/push commits go to github.com/adrbaragt/polymarket, main branch.

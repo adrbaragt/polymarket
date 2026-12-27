@@ -1,0 +1,2 @@
+audit_ts,audit_n,equity_usd,pnl_since_seed,pace7_usd_day,pace7_pct_day,pace14_usd_day,era_pct_day,era_provisional,banked_cum,banked_share_pct,regime_verdict,central_pct_day,doubling_days,fwd30_central,fwd91_central,fwd182_central,fwd365_central,vs_prev_pred_pct
+2026-12-27T20:01:19Z,1,5568.44,628.67,29.58,1.721,28.7,0.957,True,71.49,30.6,mixed / watch,0.531,131.0,6528.0,9018.0,14605.0,38510.0,
