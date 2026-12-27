@@ -85,7 +85,7 @@ VEL_RELAXED = 0.5
 # tightens every floor while live (C1, fail-safe direction); successful placements append an
 # entry-cell attribution row for realized %/day-per-cell reporting (C2).
 CAL_ALERT = "/tmp/opencode/calibration_alert.json"
-ENTRY_CELLS = os.path.join(HERE, "..", "out", "entry_cells.jsonl")
+ENTRY_CELLS = os.path.join(HERE, "out", "entry_cells.jsonl")   # AUDIT 2026-12-27: was HERE/".."/out (ladder-subdir pattern) — from repo ROOT that resolved outside the repo; open() failed silently and attribution rows were being dropped
 
 def _load_cal_alert():
     try:
@@ -127,7 +127,7 @@ def _ledger_cell_edges():
     """A2 prior: measured edge (win% - mean bid) per band from the rolling ledger (n>=5)."""
     try:
         import csv as _csv
-        with open(os.path.join(HERE, "..", "out", "calibration_ledger.csv")) as f:
+        with open(os.path.join(HERE, "out", "calibration_ledger.csv")) as f:   # AUDIT 2026-12-27: path fix — see ENTRY_CELLS; stale path made this return {} and A2 ranking inert
             rows = list(_csv.DictReader(f))
     except Exception:
         return {}
@@ -505,7 +505,10 @@ def deploy(rows, budget, tag):
         if not (_hf <= bb <= 0.98): _fails.append(f"band bb={bb:.3f} <floor {_hf:.3f}@{r.get('hrs')}h")
         if not (1.5 <= tot <= 11.0): _fails.append(f"tot={tot:.2f}%")
         if not (spr <= 0.02): _fails.append(f"spr={spr * 100:.1f}c")
-        if not (bd >= 40): _fails.append(f"depth={bd:.0f}<40")
+        # AUDIT 2026-12-27: R2 must re-verify §4 gate 4 with hunt()'s crypto-aware thresholds
+        # (>=100 generic / >=40 crypto); the uniform 40 let thin non-crypto books through place time.
+        _dfloor = 40 if r.get("crypto") else 100
+        if not (bd >= _dfloor): _fails.append(f"depth={bd:.0f}<{_dfloor}")
         if not (vel >= (VEL_NORMAL if tag == "normal" else VEL_RELAXED)): _fails.append(f"vel={vel:.2f}<floor")
         if _fails:
             note(f"[skip {tag}] {r['q'][:44]} — R2 degraded: " + ", ".join(_fails))
@@ -520,6 +523,9 @@ def deploy(rows, budget, tag):
         # exceeds 40% of visible book notional at our price — thin books get thin clips.
         clip = min(clip, 0.40 * bd * bb)
         shares = round(clip / bb, 1)
+        if shares <= 0:   # AUDIT 2026-12-27 guard: MIN_CLIP=$0 era — never place a zero-size clip
+            note(f"[skip {tag}] {r['q'][:44]} — zero-size clip (${clip:.4f})")
+            continue
         if DRY:
             note(f"[dry-run {tag}] would place {r['q'][:48]} {shares} sh @ {bb} (${clip:.2f}, {vel:.2f}%/d)")
             placed.append((r["q"], shares, bb, vel, clip)); budget -= clip
@@ -583,7 +589,9 @@ pin2 = sum((float(o["original_size"]) - float(o.get("size_matched") or 0)) * flo
            for o in c.get_open_orders() if o.get("side") == "BUY")
 unpinned2 = raw - pin2
 budget = (unpinned2 - RELAX_RESERVE) if unpinned2 > RELAX_RESERVE else 0.0
-if budget >= MIN_CLIP:
+# AUDIT 2026-12-27: MIN_CLIP=$0 made `budget >= MIN_CLIP` vacuous — the relaxed tier hunted
+# (and claimed "free > reserve") with ZERO excess over the reserve. Require actual excess.
+if unpinned2 > RELAX_RESERVE and budget >= MIN_CLIP:
     rows = hunt(VEL_RELAXED, 72.0, 96.0)   # owner ruling 2026-12-26: relaxed tier targets the 72-96h horizon (slow legs for idle capital); normal tier keeps 12-96h
     n_relaxed_cands = len(rows)
     note(f"[hunt relaxed] {len(rows)} candidates >= {VEL_RELAXED}%/d (free {unpinned2:,.2f} > {RELAX_RESERVE})")

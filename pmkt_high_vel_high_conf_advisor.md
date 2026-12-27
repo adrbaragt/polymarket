@@ -1,6 +1,6 @@
 ---
 name: pmkt_high_vel_high_conf_advisor
-description: Advisor governance for a small (~$1.5k) live Polymarket book run for maximum return via high-velocity, low-risk carry bets. Use this skill whenever advising on, scanning for, sizing, executing, or reviewing Polymarket carry/deploy decisions for this account. Encodes the rules, policies, and measured findings hardened in Dec-2026.
+description: Advisor governance for a small live Polymarket carry book (equity ≈$5.5K as of 2026-12-27 — figures drift; §9 governs baselines) run for maximum return via high-velocity, low-risk carry bets. Use this skill whenever advising on, scanning for, sizing, executing, or reviewing Polymarket carry/deploy decisions for this account. Encodes the rules, policies, and measured findings hardened in Dec-2026.
 ---
 
 # Polymarket High-Velocity / High-Confidence Carry Advisor
@@ -34,7 +34,7 @@ Two identities govern every decision:
 |---|------|-----|
 | R1 | **Maker / post-only by default; taker allowed when it beats the limit path.** A market order may be placed only when the expected daily return net of the taker fee (`0.10 · p · (1−p)`) plus the crossed spread exceeds what the limit-order alternative would earn (e.g. waiting costs more in spread or lost velocity than the fee, or the leg converges faster than the quote moves). Maker remains the default; every taker fill is logged with the comparison that justified it. | Zero fees is the business model; fee-enabled markets charge takers `0.10 · p · (1−p)` per share (0.3¢ at a 0.97 favorite, 2.5¢ at 0.50 — 10–80% of a typical carry edge). Amended 2026-12-23 (owner): taker fees accepted where the daily return beats the limit path. |
 | R2 | **No blind chasing — but a moved price may be chased if it still justifies the trade.** The decision is always anchored to the *live* quote, not the quote that started the hunt: re-evaluate all §4 gates at the new price and proceed only if the leg still passes every gate (return band, cost ceiling, spread, depth, horizon). If the move took it out of band, it is skipped. Distinguish the *kind* of move: carry decay / queue luck = chaseable within the band; a repricing on **new information** (news, estimates, status changes) = stand down even if nominally in band, because the thesis, not just the price, has changed. | Fill-at-worse is adverse selection when the move is informed; it is merely paying fair carry when the move is mechanical. The band, not ego about the original entry, decides. |
-| R3 | **Keep ≥ $20 uncommitted** at all times (raw USDC − value of resting BUY orders). | Operational reserve. Amended 2026-12-23 (owner): floor reduced $30 → $10. Re-scaled 2026-12-25 (owner): ×2 sizing scale — the ×3 instruction moderated by the no-deposit reality; fat-tail zone 0.90–0.95 phased at half-size until ~10 resolved legs (§5.1, §10). |
+| R3 | **Keep ≥ $20 uncommitted** at all times (raw USDC − value of resting BUY orders). | Operational reserve. Amended 2026-12-23 (owner): floor reduced $30 → $10. Re-scaled 2026-12-25 (owner): ×2 sizing scale — the ×3 instruction moderated by the no-deposit reality (cushion $10 → $20 under the same scale; code `CUSHION=20`); fat-tail zone 0.90–0.95 phased at half-size until ~10 resolved legs (§5.1, §10). |
 | R4 | **No single binary > ~20% of equity**; when trimming, do it with resting maker SELLS on a ladder — never hit the bid. | Concentration + exits should earn, not donate, the spread. |
 | R5 | **No sports. Ever.** Owner rule; corroborated by measurement (Dec-2026 study: no calibration gap survives the cost ledger at n=95; wide books, 1000 bps taker fees, in-play adverse selection). | Too volatile, costs > edge. |
 | R6 | **No dispute-magnet markets:** phrase/mention/tweet-count markets, exact-value weather buckets ("temperature in DC at noon"), vote/ballot-count buckets, stale-source markets (data lags or contradicts the premise). | UMA discretion = tail risk no premium compensates. |
@@ -191,12 +191,15 @@ The only sanctioned two-sided quoting on the book, and it is a **pilot, not a bu
 - **Thesis:** Polymarket pays makers daily (`clobRewards.rewardsDailyRate`) for quoting
   within `rewardsMaxSpread` of the mid (note: that field is in **cents**). Question the
   pilot answers with money: do rewards exceed the adverse selection two-sided quoting buys?
-- **Caps:** total footprint ≤ **$500** (inventory + resting quotes), per-market ≤ **$100** (code carried $50; doctrine had been stale at $150 total — ×2 anchored to code),
-  ≤ 3 markets; the $20 floor (R3) is re-checked every run, including same-run placements.
+- **Caps:** total footprint ≤ **$500** (inventory + resting quotes), per-market ≤ **$100**,
+  ≤ 3 markets (all ×2 under the owner's 2026-12-25 sizing-scale ruling, commit `e66ef80`);
+  the cash floor is re-checked every run, including same-run placements *(implementation
+  carries `CASH_FLOOR = $60` — stricter than R3's $20; tighter-only deviations are accepted,
+  audit 2026-12-27)*.
 - **Market eligibility — quiet dated only:** non-sports, mid 0.70–0.90 with the
   pilot token as the **favorite** (owner-ruled 2026-12-13 post-kill; was 0.10–0.90),
   24h–14d to end,
-  spread 0.2–6¢, pool **$3–60/day** (pool size is a heat proxy — hot pools concentrate
+  spread 0.2–6¢, pool **$3–80/day** (code `MAX_POOL=80` post-×2; pool size is a heat proxy — hot pools concentrate
   adverse selection), reward minSize fits the slice, and a hard blacklist of news-event
   classes: elections/candidates/polls, testimony, earnings, streamer/viewership live
   events, Netflix/chart markets, AI leaderboard markets, geopolitics. A market whose price
@@ -828,3 +831,15 @@ Do not quote S1 yield without the fill caveat attached.
    request (state `/tmp/opencode/graduation_state.json`) — all-clean proposes promoting clips
    $100→$200 core scale, any loss continues the half-size phase-in. Promotion is always an owner
    ruling; the tracker proposes, never changes doctrine or clip sizes automatically.
+
+### 2026-12-27 (~22:1x–22:3x Z) — Owner-audited doc↔code consistency sweep: 5 engine/doc fixes + 74-check regression suite landed
+- **Directive:** owner: "review all our documents, doctrines, various md. Ensure everything is consistent with what we are running and what we have coded. Write unit tests, hunt for bugs, fix commit, push." Scope: every .md in the repo vs live cron/ladder code; artifacts recomputed from their CSVs.
+- **Bugs found & fixed (engine, `order_hygiene_cron.py`; backup `.bak-20261227-preAuditSync`):**
+  1. **S1 shared-path bug (introduced by this session's own S1 encoding, caught by the new tests):** `ENTRY_CELLS` and the calibration-ledger read joined `HERE/".."/out` — the ladder-subdirectory pattern copied into a repo-ROOT script. From the root that resolves OUTSIDE the repo: C2 attribution rows would have been silently dropped (open() fail → except → pass) and `_ledger_cell_edges()` returned `{}`, leaving A2 ranking inert. Both paths corrected to `HERE/out/...`; test-lock added so the pattern can't return.
+  2. **R2 depth recheck was blind to the §4 crypto split:** hunt() gates depth ≥100 generic / ≥40 crypto, but deploy()'s place-time recheck applied a uniform 40 — thin non-crypto books could pass placement despite never being hunt-eligible. Recheck now mirrors hunt (`40 if r.get("crypto") else 100`, `_fails` detail carries the threshold).
+  3. **Relaxed-tier guard went vacuous when MIN_CLIP dropped to $0** (owner 2nd ruling side-effect): `budget >= MIN_CLIP` is always true at budget=0, so idle cycles hunted with ZERO excess over the $200 reserve and printed a false "(free X > 200)" claim (observed live in the 20:58 dry-run). Guard now requires actual excess (`unpinned2 > RELAX_RESERVE and budget >= MIN_CLIP`); verified silent-below-reserve in the post-fix dry-run.
+  4. **Zero-size clip guard** added in deploy(): `shares <= 0` skips with a note instead of sending a $0 order to the venue (belt-and-braces behind fix 3).
+  5. **Doctrine staleness:** frontmatter equity "~$1.5k" → "≈$5.5K as of 2026-12-27 (§9 governs baselines)" in BOTH advisor doctrines (the two remaining "$1.5k" strings are historical VOLUME figures in incident records — correct as dated); R3 lineage made explicit ($10 → $20 under the ×2 scale); §5.5 pilot block resynced to code truth after the ×2 ruling `e66ef80`: caps ≤$500 total / ≤$100 per-market, `CASH_FLOOR=$60` (stricter-than-R3 deviations accepted, noted), pool band $3–80/day. Includes a self-catch: the first §5.5 rewrite said $30 — the stale legacy test flagged it before commit.
+- **Tests:** new `tests/test_s1_doctrine_consistency.py` — 74 checks: pure-function units (calibrate band/time/pick_window; study parsers), ast-extracted cron S1 helpers (horizon_floor boundaries incl. tighten+cap, band_name parity with calibrate, cell edges == independent ledger recompute, §11.2 ordering), HERMETIC graduation-tracker branches (tmp sqlite + fixtures: sub-threshold / threshold-with-loss / all-clean / missing-file; TG suppressed via `S1_NO_TG`), s/ms regression lock on latency_probe, constants parsed from BOTH sides must agree (cushion/reserve/MIN_CLIP/velocity/crypto-cap/pilot caps ↔ doctrine tokens), shared breaker/attribution paths identical across files, artifact CSVs still reproduce every §11.3/§11.4 number (fill 75.0/23.0, absorbed-median 92%, agreement 20/24, quiet 2.9¢), ledger schema health, crontab registration. Legacy `test_money_scripts.py` drift-fixed (CASH_FLOOR 30→60 assertion with provenance comment) — **both suites green**.
+- **Grader observability:** graduation recommendation now prints its FULL text to the cron log (TG carries only a truncated preview).
+- **Reviewed-and-left (with reasons):** pilot teaching docs / REWARDS_PILOT_* / PILOT_TEACHINGS are dated historical records; hunt()'s 900-rank pagination ceiling is safe under volume-desc ordering + the ≥$3k vol floor (documented here, not changed); `out/status_report.md`'s "Pinned — mine" label predates the full-wallet ruling but belongs to another pipeline's generator; a transient mid-write read of ladders.db showed a bogus single-family view and self-corrected on recheck (WAL-mode collector was mid-pass — no action); `pmovement/*` + `polymarket_skill.md` working-tree changes belong to the other session and were neither touched nor staged.

@@ -1651,3 +1651,120 @@ graded_at,market_id,family,question,win,final_band,final_bid,t24_band,t24_bid,t4
 2026-12-27T20:57:05Z,0x02bda853a0921acd93098764d70c88b28c000b00000000000000000000000800,temps,Will the highest temperature in Kuala Lumpur be 35°C on December 26?,0,,,,,,,25.1
 2026-12-27T20:57:05Z,0x02bda853a0921acd93098764d70c88b28c000b00000000000000000000000900,temps,Will the highest temperature in Kuala Lumpur be 36°C on December 26?,0,,,,,,,25.1
 2026-12-27T20:57:05Z,0x02bda853a0921acd93098764d70c88b28c000b00000000000000000000000a00,temps,Will the highest temperature in Kuala Lumpur be 37°C or higher on Dece,0,,,,,,,25.1
+2026-12-27T22:20:02Z,0x02ef13ecb65bfae34d93a9fc1b3ec99700000b00000000000000000000000000,crypto,"Will the price of Bitcoin be less than $38,000 on December 26?",0,,,,,,,27.8
+2026-12-27T22:20:02Z,0x02ef13ecb65bfae34d93a9fc1b3ec99700000b00000000000000000000000100,crypto,"Will the price of Bitcoin be between $38,000 and $40,000 on December 2",0,,,,,,,27.8
+2026-12-27T22:20:02Z,0x02ef13ecb65bfae34d93a9fc1b3ec99700000b00000000000000000000000200,crypto,"Will the price of Bitcoin be between $40,000 and $42,000 on December 2",0,,,,,,,27.8
+2026-12-27T22:20:02Z,0x02ef13ecb65bfae34d93a9fc1b3ec99700000b00000000000000000000000300,crypto,"Will the price of Bitcoin be between $42,000 and $44,000 on December 2",0,,,,,,,27.8
+2026-12-27T22:20:02Z,0x02ef13ecb65bfae34d93a9fc1b3ec99700000b00000000000000000000000400,crypto,"Will the price of Bitcoin be between $44,000 and $46,000 on December 2",0,,,,,,,27.8
+2026-12-27T22:20:02Z,0x02ef13ecb65bfae34d93a9fc1b3ec99700000b00000000000000000000000500,crypto,"Will the price of Bitcoin be between $46,000 and $48,000 on December 2",0,,,,,,,27.8
+2026-12-27T22:20:02Z,0x02ef13ecb65bfae34d93a9fc1b3ec99700000b00000000000000000000000600,crypto,"Will the price of Bitcoin be between $48,000 and $50,000 on December 2",1,>=0.99,0.999,>=0.99,0.999,,,27.8
+2026-12-27T22:20:02Z,0x02ef13ecb65bfae34d93a9fc1b3ec99700000b00000000000000000000000700,crypto,"Will the price of Bitcoin be between $50,000 and $52,000 on December 2",0,,,,,,,27.8
+2026-12-27T22:20:02Z,0x02ef13ecb65bfae34d93a9fc1b3ec99700000b00000000000000000000000800,crypto,"Will the price of Bitcoin be between $52,000 and $54,000 on December 2",0,,,,,,,27.8
+2026-12-27T22:20:02Z,0x02ef13ecb65bfae34d93a9fc1b3ec99700000b00000000000000000000000900,crypto,"Will the price of Bitcoin be between $54,000 and $56,000 on December 2",0,,,,,,,27.8
+2026-12-27T22:20:02Z,0x02ef13ecb65bfae34d93a9fc1b3ec99700000b00000000000000000000000a00,crypto,"Will the price of Bitcoin be greater than $56,000 on December 26?",0,,,,,,,27.8
+2026-12-27T22:20:02Z,0x02b0de2aef7eae37e99b63b41a2aa702aa000b00000000000000000000000000,crypto,"Will the price of Ethereum be less than $1,100 on December 26?",0,,,,,,,27.8
+2026-12-27T22:20:02Z,0x02b0de2aef7eae37e99b63b41a2aa702aa000b00000000000000000000000100,crypto,"Will the price of Ethereum be between $1,100 and $1,200 on December 26",0,,,,,,,27.8
+2026-12-27T22:20:02Z,0x02b0de2aef7eae37e99b63b41a2aa702aa000b00000000000000000000000200,crypto,"Will the price of Ethereum be between $1,200 and $1,300 on December 26",0,,,,,,,28.0
+2026-12-27T22:20:02Z,0x02b0de2aef7eae37e99b63b41a2aa702aa000b00000000000000000000000300,crypto,"Will the price of Ethereum be between $1,300 and $1,400 on December 26",0,,,,,,,27.8
+2026-12-27T22:20:02Z,0x02b0de2aef7eae37e99b63b41a2aa702aa000b00000000000000000000000400,crypto,"Will the price of Ethereum be between $1,400 and $1,500 on December 26",0,,,,,,,27.8
+2026-12-27T22:20:02Z,0x02b0de2aef7eae37e99b63b41a2aa702aa000b00000000000000000000000500,crypto,"Will the price of Ethereum be between $1,500 and $1,600 on December 26",1,>=0.99,0.999,>=0.99,0.999,,,27.8
+2026-12-27T22:20:02Z,0x02b0de2aef7eae37e99b63b41a2aa702aa000b00000000000000000000000600,crypto,"Will the price of Ethereum be between $1,600 and $1,700 on December 26",0,,,,,,,27.8
+2026-12-27T22:20:02Z,0x02b0de2aef7eae37e99b63b41a2aa702aa000b00000000000000000000000700,crypto,"Will the price of Ethereum be between $1,700 and $1,800 on December 26",0,,,,,,,28.0
+2026-12-27T22:20:02Z,0x02b0de2aef7eae37e99b63b41a2aa702aa000b00000000000000000000000800,crypto,"Will the price of Ethereum be between $1,800 and $1,900 on December 26",0,,,,,,,28.0
+2026-12-27T22:20:02Z,0x02b0de2aef7eae37e99b63b41a2aa702aa000b00000000000000000000000900,crypto,"Will the price of Ethereum be between $1,900 and $2,000 on December 26",0,,,,,,,28.0
+2026-12-27T22:20:02Z,0x02b0de2aef7eae37e99b63b41a2aa702aa000b00000000000000000000000a00,crypto,"Will the price of Ethereum be greater than $2,000 on December 26?",0,,,,,,,28.0
+2026-12-27T22:20:02Z,0x024ec90d52be9806473da381bdcf842f4d000b00000000000000000000000000,crypto,Will the price of Solana be less than $20 on December 26?,0,,,,,,,28.1
+2026-12-27T22:20:02Z,0x024ec90d52be9806473da381bdcf842f4d000b00000000000000000000000100,crypto,Will the price of Solana be between $20 and $30 on December 26?,0,,,,,,,28.1
+2026-12-27T22:20:02Z,0x024ec90d52be9806473da381bdcf842f4d000b00000000000000000000000200,crypto,Will the price of Solana be between $30 and $40 on December 26?,0,,,,,,,27.9
+2026-12-27T22:20:02Z,0x024ec90d52be9806473da381bdcf842f4d000b00000000000000000000000300,crypto,Will the price of Solana be between $40 and $50 on December 26?,0,,,,,,,27.9
+2026-12-27T22:20:02Z,0x024ec90d52be9806473da381bdcf842f4d000b00000000000000000000000400,crypto,Will the price of Solana be between $50 and $60 on December 26?,0,,,,,,,28.1
+2026-12-27T22:20:02Z,0x024ec90d52be9806473da381bdcf842f4d000b00000000000000000000000500,crypto,Will the price of Solana be between $60 and $70 on December 26?,1,>=0.99,0.999,,,,,28.1
+2026-12-27T22:20:02Z,0x024ec90d52be9806473da381bdcf842f4d000b00000000000000000000000600,crypto,Will the price of Solana be between $70 and $80 on December 26?,0,,,,,,,28.1
+2026-12-27T22:20:02Z,0x024ec90d52be9806473da381bdcf842f4d000b00000000000000000000000700,crypto,Will the price of Solana be between $80 and $90 on December 26?,0,,,,,,,28.1
+2026-12-27T22:20:02Z,0x024ec90d52be9806473da381bdcf842f4d000b00000000000000000000000800,crypto,Will the price of Solana be between $90 and $100 on December 26?,0,,,,,,,28.1
+2026-12-27T22:20:02Z,0x024ec90d52be9806473da381bdcf842f4d000b00000000000000000000000900,crypto,Will the price of Solana be between $100 and $110 on December 26?,0,,,,,,,28.1
+2026-12-27T22:20:02Z,0x024ec90d52be9806473da381bdcf842f4d000b00000000000000000000000a00,crypto,Will the price of Solana be greater than $110 on December 26?,0,,,,,,,28.1
+2026-12-27T22:20:02Z,0x02585612fd6a2fef26ed0e2ed7f0e1b4e6000b00000000000000000000000000,temps,Will the highest temperature in Munich be 3°C or below on December 26?,0,,,,,,,23.2
+2026-12-27T22:20:02Z,0x02585612fd6a2fef26ed0e2ed7f0e1b4e6000b00000000000000000000000100,temps,Will the highest temperature in Munich be 4°C on December 26?,0,,,,,,,23.2
+2026-12-27T22:20:02Z,0x02585612fd6a2fef26ed0e2ed7f0e1b4e6000b00000000000000000000000200,temps,Will the highest temperature in Munich be 5°C on December 26?,0,,,,,,,23.2
+2026-12-27T22:20:02Z,0x02585612fd6a2fef26ed0e2ed7f0e1b4e6000b00000000000000000000000300,temps,Will the highest temperature in Munich be 6°C on December 26?,0,,,,,,,23.2
+2026-12-27T22:20:02Z,0x02585612fd6a2fef26ed0e2ed7f0e1b4e6000b00000000000000000000000400,temps,Will the highest temperature in Munich be 7°C on December 26?,0,,,,,,,23.2
+2026-12-27T22:20:02Z,0x02585612fd6a2fef26ed0e2ed7f0e1b4e6000b00000000000000000000000500,temps,Will the highest temperature in Munich be 8°C on December 26?,1,>=0.99,0.998,>=0.99,0.998,,,23.2
+2026-12-27T22:20:02Z,0x02585612fd6a2fef26ed0e2ed7f0e1b4e6000b00000000000000000000000600,temps,Will the highest temperature in Munich be 9°C on December 26?,0,,,,,,,23.2
+2026-12-27T22:20:02Z,0x02585612fd6a2fef26ed0e2ed7f0e1b4e6000b00000000000000000000000700,temps,Will the highest temperature in Munich be 10°C on December 26?,0,,,,,,,23.2
+2026-12-27T22:20:02Z,0x02585612fd6a2fef26ed0e2ed7f0e1b4e6000b00000000000000000000000800,temps,Will the highest temperature in Munich be 11°C on December 26?,0,,,,,,,23.2
+2026-12-27T22:20:02Z,0x02585612fd6a2fef26ed0e2ed7f0e1b4e6000b00000000000000000000000900,temps,Will the highest temperature in Munich be 12°C on December 26?,0,,,,,,,23.2
+2026-12-27T22:20:02Z,0x02585612fd6a2fef26ed0e2ed7f0e1b4e6000b00000000000000000000000a00,temps,Will the highest temperature in Munich be 13°C or higher on December 2,0,,,,,,,23.2
+2026-12-27T22:20:02Z,0x02fde72dccdbbb8c7e2d78d1f7cba16f74000b00000000000000000000000000,temps,Will the highest temperature in Milan be 4°C or below on December 26?,0,,,,,,,22.4
+2026-12-27T22:20:02Z,0x02fde72dccdbbb8c7e2d78d1f7cba16f74000b00000000000000000000000100,temps,Will the highest temperature in Milan be 5°C on December 26?,0,,,,,,,22.4
+2026-12-27T22:20:02Z,0x02fde72dccdbbb8c7e2d78d1f7cba16f74000b00000000000000000000000200,temps,Will the highest temperature in Milan be 6°C on December 26?,0,,,,,,,22.4
+2026-12-27T22:20:02Z,0x02fde72dccdbbb8c7e2d78d1f7cba16f74000b00000000000000000000000300,temps,Will the highest temperature in Milan be 7°C on December 26?,1,>=0.99,0.999,>=0.99,0.999,,,22.4
+2026-12-27T22:20:02Z,0x02fde72dccdbbb8c7e2d78d1f7cba16f74000b00000000000000000000000400,temps,Will the highest temperature in Milan be 8°C on December 26?,0,,,,,,,22.4
+2026-12-27T22:20:02Z,0x02fde72dccdbbb8c7e2d78d1f7cba16f74000b00000000000000000000000500,temps,Will the highest temperature in Milan be 9°C on December 26?,0,,,,,,,22.4
+2026-12-27T22:20:02Z,0x02fde72dccdbbb8c7e2d78d1f7cba16f74000b00000000000000000000000600,temps,Will the highest temperature in Milan be 10°C on December 26?,0,,,,,,,22.4
+2026-12-27T22:20:02Z,0x02fde72dccdbbb8c7e2d78d1f7cba16f74000b00000000000000000000000700,temps,Will the highest temperature in Milan be 11°C on December 26?,0,,,,,,,22.4
+2026-12-27T22:20:02Z,0x02fde72dccdbbb8c7e2d78d1f7cba16f74000b00000000000000000000000800,temps,Will the highest temperature in Milan be 12°C on December 26?,0,,,,,,,22.4
+2026-12-27T22:20:02Z,0x02fde72dccdbbb8c7e2d78d1f7cba16f74000b00000000000000000000000900,temps,Will the highest temperature in Milan be 13°C on December 26?,0,,,,,,,22.4
+2026-12-27T22:20:02Z,0x02fde72dccdbbb8c7e2d78d1f7cba16f74000b00000000000000000000000a00,temps,Will the highest temperature in Milan be 14°C or higher on December 26,0,,,,,,,22.4
+2026-12-27T22:20:02Z,0x0237e9f0e90f43a810e8ae7712ac516241000a00000000000000000000000300,tweets,"Will Elon Musk post 90-114 tweets from December 24 to December 26, 202",1,>=0.99,0.999,>=0.99,0.999,,,27.1
+2026-12-27T22:20:02Z,0x0237e9f0e90f43a810e8ae7712ac516241000a00000000000000000000000400,tweets,"Will Elon Musk post 115-139 tweets from December 24 to December 26, 20",0,,,,,,,27.1
+2026-12-27T22:20:02Z,0x0237e9f0e90f43a810e8ae7712ac516241000a00000000000000000000000500,tweets,"Will Elon Musk post 140-164 tweets from December 24 to December 26, 20",0,,,,,,,27.1
+2026-12-27T22:20:02Z,0x0237e9f0e90f43a810e8ae7712ac516241000a00000000000000000000000600,tweets,"Will Elon Musk post 165-189 tweets from December 24 to December 26, 20",0,,,,,,,27.1
+2026-12-27T22:20:02Z,0x0237e9f0e90f43a810e8ae7712ac516241000a00000000000000000000000700,tweets,"Will Elon Musk post 190-214 tweets from December 24 to December 26, 20",0,,,,,,,27.1
+2026-12-27T22:20:02Z,0x0237e9f0e90f43a810e8ae7712ac516241000a00000000000000000000000800,tweets,"Will Elon Musk post 215-239 tweets from December 24 to December 26, 20",0,,,,,,,27.1
+2026-12-27T22:20:02Z,0x0237e9f0e90f43a810e8ae7712ac516241000a00000000000000000000000900,tweets,"Will Elon Musk post 240+ tweets from December 24 to December 26, 2026?",0,,,,,,,27.1
+2026-12-27T22:20:02Z,0x02d9f33db78a6d3d777f956d672d4721e9000b00000000000000000000000000,temps,Will the highest temperature in Madrid be 7°C or below on December 26?,0,,,,,,,22.5
+2026-12-27T22:20:02Z,0x02d9f33db78a6d3d777f956d672d4721e9000b00000000000000000000000100,temps,Will the highest temperature in Madrid be 8°C on December 26?,0,,,,,,,22.5
+2026-12-27T22:20:02Z,0x02d9f33db78a6d3d777f956d672d4721e9000b00000000000000000000000200,temps,Will the highest temperature in Madrid be 9°C on December 26?,0,,,,,,,22.5
+2026-12-27T22:20:02Z,0x02d9f33db78a6d3d777f956d672d4721e9000b00000000000000000000000300,temps,Will the highest temperature in Madrid be 10°C on December 26?,0,,,,,,,22.5
+2026-12-27T22:20:02Z,0x02d9f33db78a6d3d777f956d672d4721e9000b00000000000000000000000400,temps,Will the highest temperature in Madrid be 11°C on December 26?,0,,,,,,,22.5
+2026-12-27T22:20:02Z,0x02d9f33db78a6d3d777f956d672d4721e9000b00000000000000000000000500,temps,Will the highest temperature in Madrid be 12°C on December 26?,0,,,,,,,22.5
+2026-12-27T22:20:02Z,0x02d9f33db78a6d3d777f956d672d4721e9000b00000000000000000000000600,temps,Will the highest temperature in Madrid be 13°C on December 26?,0,,,,,,,22.5
+2026-12-27T22:20:02Z,0x02d9f33db78a6d3d777f956d672d4721e9000b00000000000000000000000700,temps,Will the highest temperature in Madrid be 14°C on December 26?,0,,,,,,,22.5
+2026-12-27T22:20:02Z,0x02d9f33db78a6d3d777f956d672d4721e9000b00000000000000000000000800,temps,Will the highest temperature in Madrid be 15°C on December 26?,0,,,,,,,22.5
+2026-12-27T22:20:02Z,0x02d9f33db78a6d3d777f956d672d4721e9000b00000000000000000000000900,temps,Will the highest temperature in Madrid be 16°C on December 26?,1,>=0.99,0.999,>=0.99,0.999,,,22.5
+2026-12-27T22:20:02Z,0x02d9f33db78a6d3d777f956d672d4721e9000b00000000000000000000000a00,temps,Will the highest temperature in Madrid be 17°C or higher on December 2,0,,,,,,,22.5
+2026-12-27T22:20:02Z,0x02edcc2e1b4d2289e88168de323d545538000b00000000000000000000000000,temps,Will the highest temperature in Paris be 6°C or below on December 26?,0,,,,,,,23.3
+2026-12-27T22:20:02Z,0x02edcc2e1b4d2289e88168de323d545538000b00000000000000000000000100,temps,Will the highest temperature in Paris be 7°C on December 26?,0,,,,,,,23.3
+2026-12-27T22:20:02Z,0x02edcc2e1b4d2289e88168de323d545538000b00000000000000000000000200,temps,Will the highest temperature in Paris be 8°C on December 26?,0,,,,,,,23.3
+2026-12-27T22:20:02Z,0x02edcc2e1b4d2289e88168de323d545538000b00000000000000000000000300,temps,Will the highest temperature in Paris be 9°C on December 26?,0,,,,,,,23.3
+2026-12-27T22:20:02Z,0x02edcc2e1b4d2289e88168de323d545538000b00000000000000000000000400,temps,Will the highest temperature in Paris be 10°C on December 26?,1,>=0.99,0.998,>=0.99,0.998,,,23.3
+2026-12-27T22:20:02Z,0x02edcc2e1b4d2289e88168de323d545538000b00000000000000000000000500,temps,Will the highest temperature in Paris be 11°C on December 26?,0,<0.50,0.001,<0.50,0.001,,,23.3
+2026-12-27T22:20:02Z,0x02edcc2e1b4d2289e88168de323d545538000b00000000000000000000000600,temps,Will the highest temperature in Paris be 12°C on December 26?,0,,,,,,,23.3
+2026-12-27T22:20:02Z,0x02edcc2e1b4d2289e88168de323d545538000b00000000000000000000000700,temps,Will the highest temperature in Paris be 13°C on December 26?,0,,,,,,,23.3
+2026-12-27T22:20:02Z,0x02edcc2e1b4d2289e88168de323d545538000b00000000000000000000000800,temps,Will the highest temperature in Paris be 14°C on December 26?,0,,,,,,,23.3
+2026-12-27T22:20:02Z,0x02edcc2e1b4d2289e88168de323d545538000b00000000000000000000000900,temps,Will the highest temperature in Paris be 15°C on December 26?,0,,,,,,,23.3
+2026-12-27T22:20:02Z,0x02edcc2e1b4d2289e88168de323d545538000b00000000000000000000000a00,temps,Will the highest temperature in Paris be 16°C or higher on December 26,0,,,,,,,23.3
+2026-12-27T22:20:02Z,0x02681113339c6e8570ce6c6422e584078e000b00000000000000000000000000,temps,Will the highest temperature in Lucknow be 20°C or below on December 2,0,,,,,,,27.9
+2026-12-27T22:20:02Z,0x02681113339c6e8570ce6c6422e584078e000b00000000000000000000000100,temps,Will the highest temperature in Lucknow be 21°C on December 26?,0,,,,,,,27.9
+2026-12-27T22:20:02Z,0x02681113339c6e8570ce6c6422e584078e000b00000000000000000000000200,temps,Will the highest temperature in Lucknow be 22°C on December 26?,0,,,,,,,27.9
+2026-12-27T22:20:02Z,0x02681113339c6e8570ce6c6422e584078e000b00000000000000000000000300,temps,Will the highest temperature in Lucknow be 23°C on December 26?,0,,,,,,,27.9
+2026-12-27T22:20:02Z,0x02681113339c6e8570ce6c6422e584078e000b00000000000000000000000400,temps,Will the highest temperature in Lucknow be 24°C on December 26?,1,>=0.99,0.998,>=0.99,0.998,,,27.9
+2026-12-27T22:20:02Z,0x02681113339c6e8570ce6c6422e584078e000b00000000000000000000000500,temps,Will the highest temperature in Lucknow be 25°C on December 26?,0,,,,,,,27.9
+2026-12-27T22:20:02Z,0x02681113339c6e8570ce6c6422e584078e000b00000000000000000000000600,temps,Will the highest temperature in Lucknow be 26°C on December 26?,0,,,,,,,27.9
+2026-12-27T22:20:02Z,0x02681113339c6e8570ce6c6422e584078e000b00000000000000000000000700,temps,Will the highest temperature in Lucknow be 27°C on December 26?,0,,,,,,,27.9
+2026-12-27T22:20:02Z,0x02681113339c6e8570ce6c6422e584078e000b00000000000000000000000800,temps,Will the highest temperature in Lucknow be 28°C on December 26?,0,,,,,,,27.9
+2026-12-27T22:20:02Z,0x02681113339c6e8570ce6c6422e584078e000b00000000000000000000000900,temps,Will the highest temperature in Lucknow be 29°C on December 26?,0,,,,,,,27.9
+2026-12-27T22:20:02Z,0x02681113339c6e8570ce6c6422e584078e000b00000000000000000000000a00,temps,Will the highest temperature in Lucknow be 30°C or higher on December ,0,,,,,,,27.9
+2026-12-27T22:20:02Z,0x02459b4ea9790cef09dab2a2ea91908df3000b00000000000000000000000000,temps,Will the highest temperature in Warsaw be 0°C or below on December 26?,0,,,,,,,22.6
+2026-12-27T22:20:02Z,0x02459b4ea9790cef09dab2a2ea91908df3000b00000000000000000000000100,temps,Will the highest temperature in Warsaw be 1°C on December 26?,0,,,,,,,22.6
+2026-12-27T22:20:02Z,0x02459b4ea9790cef09dab2a2ea91908df3000b00000000000000000000000200,temps,Will the highest temperature in Warsaw be 2°C on December 26?,0,,,,,,,22.6
+2026-12-27T22:20:02Z,0x02459b4ea9790cef09dab2a2ea91908df3000b00000000000000000000000300,temps,Will the highest temperature in Warsaw be 3°C on December 26?,0,,,,,,,22.6
+2026-12-27T22:20:02Z,0x02459b4ea9790cef09dab2a2ea91908df3000b00000000000000000000000400,temps,Will the highest temperature in Warsaw be 4°C on December 26?,1,>=0.99,0.999,>=0.99,0.999,,,22.6
+2026-12-27T22:20:02Z,0x02459b4ea9790cef09dab2a2ea91908df3000b00000000000000000000000500,temps,Will the highest temperature in Warsaw be 5°C on December 26?,0,,,,,,,22.6
+2026-12-27T22:20:02Z,0x02459b4ea9790cef09dab2a2ea91908df3000b00000000000000000000000600,temps,Will the highest temperature in Warsaw be 6°C on December 26?,0,,,,,,,22.6
+2026-12-27T22:20:02Z,0x02459b4ea9790cef09dab2a2ea91908df3000b00000000000000000000000700,temps,Will the highest temperature in Warsaw be 7°C on December 26?,0,,,,,,,22.6
+2026-12-27T22:20:02Z,0x02459b4ea9790cef09dab2a2ea91908df3000b00000000000000000000000800,temps,Will the highest temperature in Warsaw be 8°C on December 26?,0,,,,,,,22.6
+2026-12-27T22:20:02Z,0x02459b4ea9790cef09dab2a2ea91908df3000b00000000000000000000000900,temps,Will the highest temperature in Warsaw be 9°C on December 26?,0,,,,,,,22.6
+2026-12-27T22:20:02Z,0x02459b4ea9790cef09dab2a2ea91908df3000b00000000000000000000000a00,temps,Will the highest temperature in Warsaw be 10°C or higher on December 2,0,,,,,,,22.6
+2026-12-27T22:20:02Z,0x0275806bf0ea77ed08a353459b026bc214000b00000000000000000000000000,temps,Will the highest temperature in Amsterdam be 6°C or below on December ,0,,,,,,,22.6
+2026-12-27T22:20:02Z,0x0275806bf0ea77ed08a353459b026bc214000b00000000000000000000000100,temps,Will the highest temperature in Amsterdam be 7°C on December 26?,0,,,,,,,22.6
+2026-12-27T22:20:02Z,0x0275806bf0ea77ed08a353459b026bc214000b00000000000000000000000200,temps,Will the highest temperature in Amsterdam be 8°C on December 26?,0,,,,,,,22.6
+2026-12-27T22:20:02Z,0x0275806bf0ea77ed08a353459b026bc214000b00000000000000000000000300,temps,Will the highest temperature in Amsterdam be 9°C on December 26?,0,,,,,,,22.6
+2026-12-27T22:20:02Z,0x0275806bf0ea77ed08a353459b026bc214000b00000000000000000000000400,temps,Will the highest temperature in Amsterdam be 10°C on December 26?,0,,,,,,,22.6
+2026-12-27T22:20:02Z,0x0275806bf0ea77ed08a353459b026bc214000b00000000000000000000000500,temps,Will the highest temperature in Amsterdam be 11°C on December 26?,1,>=0.99,0.999,>=0.99,0.999,,,22.6
+2026-12-27T22:20:02Z,0x0275806bf0ea77ed08a353459b026bc214000b00000000000000000000000600,temps,Will the highest temperature in Amsterdam be 12°C on December 26?,0,,,,,,,22.6
+2026-12-27T22:20:02Z,0x0275806bf0ea77ed08a353459b026bc214000b00000000000000000000000700,temps,Will the highest temperature in Amsterdam be 13°C on December 26?,0,,,,,,,22.6
+2026-12-27T22:20:02Z,0x0275806bf0ea77ed08a353459b026bc214000b00000000000000000000000800,temps,Will the highest temperature in Amsterdam be 14°C on December 26?,0,,,,,,,22.6
+2026-12-27T22:20:02Z,0x0275806bf0ea77ed08a353459b026bc214000b00000000000000000000000900,temps,Will the highest temperature in Amsterdam be 15°C on December 26?,0,,,,,,,22.6
+2026-12-27T22:20:02Z,0x0275806bf0ea77ed08a353459b026bc214000b00000000000000000000000a00,temps,Will the highest temperature in Amsterdam be 16°C or higher on Decembe,0,,,,,,,22.6

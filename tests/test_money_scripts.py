@@ -152,7 +152,9 @@ check("RESIDUAL_BUFFER > CASH floor 30", wl.RESIDUAL_BUFFER > 30)
 print("--- pilot caps")
 check("MARKET_CAP <= TOTAL_CAP", rp.MARKET_CAP <= rp.TOTAL_CAP)
 check("MIN_POOL < MAX_POOL", rp.MIN_POOL < rp.MAX_POOL)
-check("cash floor enforced constant", rp.CASH_FLOOR == 30.0)
+# cash floor was $30 when this test was written (2026-12-12); x2 sizing-scale ruling
+# (owner 2026-12-25, commit e66ef80) raised it to $60 alongside every other sleeve floor.
+check("cash floor enforced constant (x2 = $60 since 2026-12-25)", rp.CASH_FLOOR == 60.0, rp.CASH_FLOOR)
 
 print("--- pilot sync_inventory double-book guard (Tokyo 156.6-sh incident, 2026-12-12)")
 def _mkst(inv=0.0, cost=0.0, bid_id="0xbid", bid_matched=0.0):

@@ -173,6 +173,7 @@ def graduation_report():
         else:
             rec = (f"{fs[3]} loss(es) present — phase-in CONTINUES at half size; review each loser "
                    f"against §11 cells before any promotion talk.")
+        print("graduation recommendation:", rec)   # full text in the cron log; TG carries a truncated preview
         ok = telegram_note(f"📐 S2 GRADUATION REVIEW ({FAT_BAND} fat-tail zone): {nres} resolved "
                            f"attributed legs, {fs[2]}W/{fs[3]}L. {rec} State: {GRAD_STATE}")
         st.update({"grad_notified": True, "count_at_notify": nres,
