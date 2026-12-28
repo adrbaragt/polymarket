@@ -27,10 +27,22 @@ Pipeline per run:
      notices throttled (first after activity, then <=1 per 12h, state in hygiene_state.json);
      every message carries the post-run cash state (pinned · unpinned · raw).
      Restart carry monitor so tracked changes propagate.
+
+Value-weighted rebalancer (owner ruling 2026-12-28, PHASE-gated, doctrine §12): every resting BUY
+order and every hunt candidate is scored P(fill-before-resolution) x DF x forward-edge %/day
+(ORDINAL ranking score — owner's choice, no dollar semantics). DF = min(family-bucket
+concentration vs its scenario cap, crypto-beta overlay vs BETA_CAP=25% of TV), both from
+self-excluded wallet-wide exposure. Low-score resting orders shrink (cancel+repost, churn-guarded:
+1.25x hysteresis, <=25% step/run, 24h cooldown, <=6 resizes/run, venue-min floor) to feed
+higher-score candidates IN THE SAME TICK; phase "full" additionally scales high-score restings up
+with leftover idle capital. PHASE: shadow (score+log only) -> divest -> full; accelerate = flip the
+one-line PHASE constant on owner word. Scores+components+actions journal to out/order_scores.jsonl
+(calibration dataset for the fill model, S1 pattern). Eligibility gates, deploy-order doctrine,
+R2, tail/crypto caps and TG discipline are UNCHANGED — the rebalancer layers onto ruled doctrine.
 Cancel authority covers the whole wallet (owner-ruled 2026-12-26); every cancel names its
 actor in the Telegram so cross-session attribution stays visible.
 """
-import json, sys, os, re, time, datetime, urllib.request, urllib.parse
+import json, sys, os, re, time, math, datetime, urllib.request, urllib.parse
 sys.path.insert(0, "/home/hermes/.local/lib/python3.12/site-packages")
 import importlib.util
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -77,6 +89,30 @@ CRYPTO_MARKET_CAP = 0.05
 CRYPTO_MARKET_RX = re.compile(r"\b(bitcoin|btc|ethereum|eth|ether|solana|ripple|xrp|dogecoin|doge|shiba|shib|pepe|cardano|ada|avalanche|avax|tron|trx|bnb|binance|litecoin|ltc|chainlink|link|polkadot|uniswap|uni|aptos|apt|sui)\b", re.I)
 VEL_NORMAL = 0.5
 VEL_RELAXED = 0.5
+
+# ================= Value-weighted rebalancer (owner ruling 2026-12-28 ~22:0xZ; question-tool spec session) ====
+# Ordinal allocation score per resting BUY order AND per hunt candidate:
+#   score = P(fill-before-resolution) x DF x forward-edge %/day     (ranking-only; no $ semantics)
+# Divest-to-feed: a resting order scoring HYST x below a candidate shrinks (cancel+repost smaller,
+# same px) so the candidate deploys in the SAME tick; phase "full" also scales high-score restings
+# UP with leftover idle capital above RELAX_RESERVE. No amend endpoint exists in py_clob_client_v2
+# (verified 2026-12-28: create/post/cancel only) — every resize burns queue position, hence guards:
+# STEP per run, per-order cooldown, MAX_RESIZES per run, venue orderMinSize floor, non-crossing repost.
+# DF = min(DF_family, DF_beta): family = self-excluded wallet-wide exposure of this leg's driver x
+# direction bucket vs its scenario cap (20% generic / 10% spike-side — deploy()'s own caps reused as
+# the correlation yardstick); crypto-beta overlay pools ALL crypto legs into one shared factor vs
+# BETA_CAP x TV (owner-ruled 25%; stacks under, never replaces, the per-market 5% crypto cap).
+# P(fill) = transparent heuristic v1 (top-of-book decay, flow tiers, time factor), logged per run
+# WITH outcomes for later calibration — measure first, tune second (S1 pattern; §4 pre-registration).
+PHASE = "shadow"          # "shadow" = score+log only | "divest" = + shrink-to-feed | "full" = + merit scale-ups.
+                          # ACCELERATE path (owner reserved 2026-12-28): flip this ONE line on owner
+                          # word, dated comment here — no redesign needed. Do not flip unilaterally.
+BETA_CAP = 0.25           # crypto-wide aggregate exposure ceiling (fraction of total value) for DF_beta
+HYST = 1.25               # act only when score_target >= HYST x score_source (relative hysteresis)
+STEP = 0.25               # max fraction of remaining size moved per resize (up or down)
+RESIZE_COOLDOWN_S = 24 * 3600
+MAX_RESIZES = 6           # total resizes (shrinks + scale-ups) per run
+SCORES_FILE = os.path.join(HERE, "out", "order_scores.jsonl")   # repo-root-relative (ENTRY_CELLS audit pattern)
 
 # ================= S1 late-window carry program (owner-approved 2026-12-27; doctrine §11) ====
 # Ground-truth calibration over the ladder store (1,652 graded legs, analysis pass 2026-12-27):
@@ -215,6 +251,87 @@ def tail_fam(question, outcome):
     untouched; ONLY a bare OTHER result routes to a scenario family."""
     t = tail_of(question, outcome)
     return family_of(question) if t == "OTHER" else t
+
+# ---- value-weighted rebalancer pure cores (hermetic unit suite: tests/test_value_weighted_rebalancer.py) ----
+def _is_crypto_q(q, t=""):
+    """Crypto membership for the DF_beta overlay: asset regex on the question, or a BTC*/ETH*
+    driver tail, or the CRYPTALT scenario family. Used for positions, orders and candidates alike."""
+    return bool(CRYPTO_MARKET_RX.search(str(q))) or str(t).startswith(("BTC", "ETH")) or t == "CRYPTALT"
+
+
+def fill_prob(gap_c, flow_n, hrs, at_top=False):
+    """P(full fill before resolution) — heuristic v1 (owner ruling 2026-12-28: 'heuristic now +
+    log for calibration'). gap_c = (best_bid - our_px) in cents; <=0 means we ARE the touch.
+    Returns (p, components) — components ride to out/order_scores.jsonl for calibration."""
+    top = 1.0 if (at_top or gap_c <= 0.0) else max(0.05, math.exp(-gap_c / 1.5))
+    flw = 0.35 if flow_n <= 0 else (0.7 if flow_n == 1 else 1.0)
+    tm = 1.0 if hrs is None else min(1.0, max(0.4, hrs / 48.0))
+    return round(min(0.99, max(0.01, top * flw * tm)), 4), {"top": round(top, 3), "flow": flw, "time": round(tm, 3)}
+
+
+def bucket_cap(bucket, total_val):
+    """Scenario-cap denominator for DF_family: spike-side buckets 10% of TV (R15), everything else
+    the generic 20% — deploy()'s own enforced caps, reused as the correlation yardstick."""
+    return (0.10 if str(bucket).endswith("-spike") else 0.20) * total_val
+
+
+def df_from_others(others_cost, cap_usd):
+    """Clamped [0,1] diversifying factor from SELF-EXCLUDED exposure vs cap: 1 = independent fate,
+    0 = exposure saturated the cap. Scales with portfolio exposure to the event by construction."""
+    if cap_usd <= 0:
+        return 0.0
+    return round(min(1.0, max(0.0, 1.0 - others_cost / cap_usd)), 4)
+
+
+def score_of(p, df, edge_pct_day):
+    return round(p * df * max(0.0, edge_pct_day), 4)
+
+
+def pick_divest_source(rest_scores, cand_score, exclude=frozenset(), cooldown_ok=None, now=None):
+    """Lowest-score eligible resting order fundable for a candidate under the HYST relative
+    margin. Pure selection core (guards injectable for tests); returns token id or None."""
+    pairs = []
+    for tok, v in rest_scores.items():
+        if tok in exclude or not v.get("eligible"):
+            continue
+        if cooldown_ok is not None and not cooldown_ok(tok, now):
+            continue
+        if v["score"] * HYST <= cand_score:
+            pairs.append((v["score"], tok))
+    return min(pairs)[1] if pairs else None
+
+
+def deploy_order(rows):
+    """Candidate placement order — deploy()'s doctrine ordering EXTRACTED VERBATIM (owner ruling
+    2026-12-25 levers a+b: GPU-tail first, then non-crypto, then crypto; within blocks measured
+    cell edge desc, then velocity desc) so divest-to-feed funds candidates in exactly the order
+    deploy() will place them. The rebalancer layers onto ruled doctrine, never replaces it."""
+    def _nc(r): return not str(r["tail"]).startswith(("BTC", "ETH"))
+    _sk = lambda r: (-cell_edge(r), -r["vel"])
+    return (sorted([r for r in rows if r["tail"] == "GPU"], key=_sk)
+            + sorted([r for r in rows if _nc(r) and r["tail"] != "GPU"], key=_sk)
+            + sorted([r for r in rows if not _nc(r)], key=_sk))
+
+
+_CID_CACHE = {}
+def cid_meta(cid):
+    """Gamma market metadata cache per condition id (slug/question/token->outcome/min-size/
+    conditionId/endDate). One fetch per cid across attribution, scoring and resizes."""
+    if cid in _CID_CACHE:
+        return _CID_CACHE[cid]
+    g = jget(f"{G}/markets", {"condition_ids": cid})
+    m = (g[0] if isinstance(g, list) and g else {}) or {}
+    try:
+        outs = json.loads(m.get("outcomes") or "[]"); toks = json.loads(m.get("clobTokenIds") or "[]")
+    except Exception:
+        outs, toks = [], []
+    rec = {"slug": str(m.get("slug") or ""), "q": str(m.get("question") or ""),
+           "t2o": {str(k): str(v) for k, v in zip(toks, outs)},
+           "omin": float(m.get("orderMinSize") or 5),
+           "cond": str(m.get("conditionId") or cid), "end": str(m.get("endDate") or "")}
+    _CID_CACHE[cid] = rec
+    time.sleep(0.1)
+    return rec
 
 SPORTS = re.compile(r"\bvs\.?\b|moneyline|over/under|exact score|scoreline|series score|corner|penalty kick|win the match|to win the|match result|win on \d{4}-|: anytime|spread:|handicap|\bnba\b|\bnfl\b|\bmlb\b|\bnhl\b|premier league|champions league|uefa|fifa|serie a|la liga|bundesliga|world cup|olympic|super bowl|\bfc\b|\bsc\b|\bafc\b|\bcf\b|grand prix|motogp|cricket|draw\?|win\?", re.I)
 R6 = re.compile(r"tweet|mention|phrase|character|instagram|tiktok|youtube|twitch|streamer|subscriber|viewership|netflix|chart|leaderboard|openrouter|market share|speaker|attend|summit|certif|trends|top \d+|no-confidence|ballot|vote count|polling|poll shows|approval|exit poll|earnings|revenue|eps\b|ipo\b|guidance|times during|\d+\+ times|hug\b|truth social|earthquake", re.I)
@@ -355,6 +472,10 @@ note(f"[cash] raw {raw:,.2f} pinned {pin:,.2f} unpinned {unpinned:,.2f}")
 # ---------------------------------------------------------------- 3. scenario tails + held markets
 pos = (jget("https://data-api.polymarket.com/v2/positions", {"user": "0x2213498A03fdff66450fBBD190c01834798868B5", "limit": 200}) or {}).get("data") or []
 tail_cost = {}
+order_bucket = {}   # tok -> driver x direction bucket (recorded for the rebalancer's self-excluded DF)
+order_cost = {}     # tok -> resting cost contribution to its bucket
+order_crypto = {}   # tok -> True when the leg counts toward the crypto-beta overlay
+beta_total = 0.0    # crypto-wide aggregate exposure (DF_beta numerator base; owner ruling 2026-12-28)
 total_val = raw
 held_slugs = set()
 spend_by_slug = {}   # slug -> exposure (marked positions + resting cost) for the crypto-cap gate
@@ -363,7 +484,10 @@ for x in pos:
     if sz <= 0.5:
         continue
     t = tail_fam(str(x.get("title") or ""), str(x.get("outcome") or ""))
-    tail_cost[t] = tail_cost.get(t, 0.0) + float(x.get("entry_cost_usdc") or 0)
+    _cost_x = float(x.get("entry_cost_usdc") or 0)
+    tail_cost[t] = tail_cost.get(t, 0.0) + _cost_x
+    if _is_crypto_q(str(x.get("title") or ""), t):
+        beta_total += _cost_x
     total_val += float(x.get("current_value") or 0)
     if x.get("slug"):
         held_slugs.add(str(x.get("slug")))
@@ -381,7 +505,13 @@ for tok, meta in tracked.items():
     except Exception:
         pass
     t = tail_fam(str(d.get("question") or ""), _out)
-    tail_cost[t] = tail_cost.get(t, 0.0) + (float(o["original_size"]) - float(o.get("size_matched") or 0)) * float(o["price"])
+    _oc = (float(o["original_size"]) - float(o.get("size_matched") or 0)) * float(o["price"])
+    tail_cost[t] = tail_cost.get(t, 0.0) + _oc
+    order_bucket[str(tok)] = t
+    order_cost[str(tok)] = _oc
+    if _is_crypto_q(str(d.get("question") or ""), t):
+        order_crypto[str(tok)] = True
+        beta_total += _oc
     if d.get("slug"):
         held_slugs.add(str(d.get("slug")))
 
@@ -394,37 +524,107 @@ for tok, meta in tracked.items():
 #       the engine believed it had $772 of room (truth: ~$71). Unmappable orders are counted
 #       and disclosed, never silently dropped. Tracked tokens skip here (§3's own loop already
 #       attributed them — no double counting). SELL-side orders remain out of scope (none exist).
-_spent_cid_cache = {}
 _attr_unmapped = 0; _attr_tracked_skip = 0; _attr_added = 0.0
 for _o in oo2:
     if _o.get("side") != "BUY":
         continue
-    if str(_o.get("asset_id")) in tracked:
+    _tok_s = str(_o.get("asset_id"))
+    if _tok_s in tracked:
         _attr_tracked_skip += 1
         continue
-    _cid = str(_o.get("market") or "")
-    if _cid not in _spent_cid_cache:
-        _g = jget(f"{G}/markets", {"condition_ids": _cid})
-        _m = (_g[0] if isinstance(_g, list) and _g else {}) or {}
-        try:
-            _outs = json.loads(_m.get("outcomes") or "[]"); _toks = json.loads(_m.get("clobTokenIds") or "[]")
-        except Exception:
-            _outs, _toks = [], []
-        _spent_cid_cache[_cid] = (str(_m.get("slug") or ""), str(_m.get("question") or ""), dict(zip(_toks, _outs)))
-        time.sleep(0.1)
-    _sl, _q_m, _t2o = _spent_cid_cache[_cid]
+    _cm = cid_meta(str(_o.get("market") or ""))
+    _sl, _q_m, _t2o = _cm["slug"], _cm["q"], _cm["t2o"]
     _rem_px = (float(_o["original_size"]) - float(_o.get("size_matched") or 0)) * float(_o["price"])
     if _sl:
         spend_by_slug[_sl] = spend_by_slug.get(_sl, 0.0) + _rem_px
-    _outcome = _t2o.get(str(_o.get("asset_id")))
+    _outcome = _t2o.get(_tok_s)
     if _outcome is None or not _q_m:
         _attr_unmapped += 1
         continue
     _t = tail_fam(_q_m, _outcome)
     tail_cost[_t] = tail_cost.get(_t, 0.0) + _rem_px
+    order_bucket[_tok_s] = _t
+    order_cost[_tok_s] = _rem_px
+    if _is_crypto_q(_q_m, _t):
+        order_crypto[_tok_s] = True
+        beta_total += _rem_px
     _attr_added += _rem_px
 note(f"[tails] wallet-wide attribution: +${_attr_added:,.2f} across {len(oo2) - _attr_tracked_skip - _attr_unmapped} resting orders"
      f" (tracked-skipped {_attr_tracked_skip}, unmappable {_attr_unmapped})")
+note(f"[beta] crypto-beta overlay exposure ${beta_total:,.2f} vs cap ${BETA_CAP * total_val:,.2f}")
+
+# ---------------------------------------------------------------- 3b. value-weighted scoring (resting orders)
+# Owner ruling 2026-12-28 (doctrine §12): score EVERY resting BUY order — wallet-wide like the
+# cancel test; wick-sleeve tokens stay exempt (the owner exemption extends to resizing), SELL side
+# remains scan-only. Scores feed divest-to-feed and merit scale-ups under the PHASE gate. Per-order
+# cooldowns persist in hygiene_state.json.resize_cd (crash-safe save after each executed resize).
+rst = load_state()
+resize_cd = dict(rst.get("resize_cd", {}))
+resizes_run = [0]
+resize_actions = []
+resize_journal = []
+score_rows = []
+rest_scores = {}
+_wick_skipped = 0
+for o in oo2:
+    if o.get("side") != "BUY":
+        continue
+    tok = str(o.get("asset_id"))
+    if tok in WICK_TOKENS:
+        _wick_skipped += 1
+        continue
+    px = float(o["price"]); rem = float(o["original_size"]) - float(o.get("size_matched") or 0)
+    if rem <= 0.05:
+        continue
+    cm = cid_meta(str(o.get("market") or ""))
+    b = jget(f"{CLOB}/book", {"token_id": tok}) or {}
+    bids = sorted(((float(x["price"]), float(x["size"])) for x in b.get("bids", []) or []), reverse=True)
+    asks = sorted(((float(x["price"]), float(x["size"])) for x in b.get("asks", []) or []))
+    bb = bids[0][0] if bids else None
+    ba = asks[0][0] if asks else None
+    bd = bids[0][1] if bids else 0.0
+    tr = jget("https://data-api.polymarket.com/v2/trades", {"condition": cm["cond"], "limit": 20})
+    rows_t = tr.get("data") if isinstance(tr, dict) else tr
+    flow_n = 0
+    if isinstance(rows_t, list):
+        flow_n = sum(1 for t in rows_t if t.get("side") == "SELL" and float(t.get("price") or 0) <= px + 0.002)
+    hrs = None
+    try:
+        hrs = (datetime.datetime.fromisoformat(cm["end"].replace("Z", "+00:00")) - NOW).total_seconds() / 3600
+    except Exception:
+        pass
+    own_cost = order_cost.get(tok)
+    bucket = order_bucket.get(tok) or tail_fam(cm["q"], cm["t2o"].get(tok, ""))
+    if own_cost is None:
+        own_cost = rem * px
+    cry = order_crypto.get(tok, _is_crypto_q(cm["q"], bucket))
+    p, comps = fill_prob((bb - px) * 100 if bb is not None else 999.0, flow_n, hrs)
+    df_f = df_from_others(max(0.0, tail_cost.get(bucket, 0.0) - own_cost), bucket_cap(bucket, total_val))
+    df_b = df_from_others(max(0.0, beta_total - (own_cost if cry else 0.0)), BETA_CAP * total_val) if cry else 1.0
+    df = min(df_f, df_b)
+    edge = ((1 - px) / px * 100) / (hrs / 24) if (hrs is not None and hrs > 0) else None
+    sc = score_of(p, df, edge) if edge is not None else None
+    cool_ok = resize_cd.get(tok, 0) + RESIZE_COOLDOWN_S <= time.time()
+    label = (tracked.get(tok) or {}).get("label") or cm["q"][:40]
+    rest_scores[tok] = {"oid": str(o.get("id") or o.get("orderId") or ""), "px": px, "rem": round(rem, 1),
+                        "own_cost": own_cost, "bucket": bucket, "crypto": cry, "slug": cm["slug"],
+                        "omin": cm["omin"], "label": label, "q": cm["q"][:56], "bb": bb, "ba": ba, "bd": bd,
+                        "hrs": hrs, "p": p, "df": df, "df_f": df_f, "df_b": df_b, "edge": edge, "score": sc,
+                        "eligible": bool(sc is not None and cool_ok)}
+    score_rows.append({"ts": NOW.strftime("%Y-%m-%dT%H:%M:%SZ"), "kind": "order", "tok": tok,
+                       "q": cm["q"][:56], "px": px, "rem": round(rem, 1), "p": p,
+                       "top": comps["top"], "flow": comps["flow"], "time": comps["time"],
+                       "df_family": df_f, "df_beta": df_b, "df": df,
+                       "edge_per_day": round(edge, 3) if edge is not None else None, "score": sc,
+                       "bucket": bucket, "crypto": cry, "hrs": round(hrs, 1) if hrs is not None else None,
+                       "action": "none"})
+    note(f"[score:order] {label[:38]:38s} p={p:.2f} df={df:.2f} (fam {df_f:.2f}/beta {df_b:.2f}) "
+         f"edge={'n/a' if edge is None else format(edge, '.2f') + '%/d'}"
+         f" score={'n/a' if sc is None else format(sc, '.3f')}" + ("" if cool_ok else " [cooldown]"))
+if _wick_skipped:
+    note(f"[scores] {_wick_skipped} wick-sleeve order(s) exempt from scoring/resizing (owner exemption)")
+note(f"[scores] {len(rest_scores)} resting order(s) scored; PHASE={PHASE}"
+     + (" — SHADOW: scoring+logging only, no resize actions" if PHASE == "shadow" else ""))
 
 # ---------------------------------------------------------------- 4. hunt
 def hunt(vel_floor, hrs_lo=12.0, hrs_hi=96.0):
@@ -477,7 +677,7 @@ def hunt(vel_floor, hrs_lo=12.0, hrs_hi=96.0):
                     continue
                 rows.append(dict(q=q[:56], slug=m.get("slug"), out=out, tok=tok, bb=bb, bd=bd,
                                  tot=round(tot, 2), hrs=round(hrs, 1), vel=round(vel, 2), tail=tail_fam(q, out),
-                                 crypto=crypto_asset))
+                                 crypto=crypto_asset, cond=str(m.get("conditionId") or "")))
         time.sleep(0.1)
     rows.sort(key=lambda r: -r["vel"])
     return rows
@@ -490,12 +690,9 @@ def deploy(rows, budget, tag):
     # (target >=30% per cycle where gated candidates exist). R11 still binds: the
     # re-ordering never forces a sub-band trade; thin/absent nc candidates simply
     # let crypto fill the remainder.
-    def _nc(r): return not str(r["tail"]).startswith(("BTC", "ETH"))
-    # S1/A2: within each family block, prefer measured-edge cells (ledger) over pure velocity
-    _sk = lambda r: (-cell_edge(r), -r["vel"])
-    rows = (sorted([r for r in rows if r["tail"] == "GPU"], key=_sk)
-            + sorted([r for r in rows if _nc(r) and r["tail"] != "GPU"], key=_sk)
-            + sorted([r for r in rows if not _nc(r)], key=_sk))
+    # S1/A2 + owner ruling 2026-12-28: ordering extracted VERBATIM to deploy_order() so
+    # divest-to-feed funds candidates in exactly the order deploy() places them.
+    rows = deploy_order(rows)
     for r in rows:
         if budget < MIN_CLIP:
             break
@@ -597,12 +794,171 @@ def deploy(rows, budget, tag):
         time.sleep(0.5)
     return placed
 
+# ---------------------------------------------------------------- value-weighted rebalancer actions
+def score_candidates(rows, tag):
+    """Attach P(fill)/DF/score to hunt candidates (owner ruling 2026-12-28). A candidate is a
+    hypothetical maker post AT the current bid -> top-of-book factor = 1; flow probed live from
+    the last 20 prints; DF uses FULL bucket/beta exposure (none of this leg is held yet)."""
+    for r in rows:
+        tok = str(r["tok"])
+        b = jget(f"{CLOB}/book", {"token_id": tok}) or {}
+        bids = sorted(((float(x["price"]), float(x["size"])) for x in b.get("bids", []) or []), reverse=True)
+        bb = bids[0][0] if bids else r.get("bb")
+        tr = jget("https://data-api.polymarket.com/v2/trades", {"condition": r.get("cond", ""), "limit": 20})
+        rows_t = tr.get("data") if isinstance(tr, dict) else tr
+        flow_n = 0
+        if isinstance(rows_t, list):
+            flow_n = sum(1 for t in rows_t if t.get("side") == "SELL" and float(t.get("price") or 0) <= (bb or 0) + 0.002)
+        p, comps = fill_prob(0.0, flow_n, r.get("hrs"), at_top=True)
+        bucket = r["tail"]
+        df_f = df_from_others(tail_cost.get(bucket, 0.0), bucket_cap(bucket, total_val))
+        cry = bool(r.get("crypto")) or _is_crypto_q(r["q"], bucket)
+        df_b = df_from_others(beta_total, BETA_CAP * total_val) if cry else 1.0
+        df = min(df_f, df_b)
+        r["p"], r["df"], r["df_f"], r["df_b"] = p, df, df_f, df_b
+        r["score"] = score_of(p, df, r["vel"])
+        score_rows.append({"ts": NOW.strftime("%Y-%m-%dT%H:%M:%SZ"), "kind": "candidate", "tier": tag,
+                           "tok": tok, "q": r["q"], "px": bb, "p": p, "top": comps["top"],
+                           "flow": comps["flow"], "time": comps["time"], "df_family": df_f,
+                           "df_beta": df_b, "df": df, "edge_per_day": r["vel"], "score": r["score"],
+                           "bucket": bucket, "crypto": cry, "hrs": r.get("hrs"), "action": "hunt"})
+        time.sleep(0.1)
+    return rows
+
+
+def execute_resize(tok, new_rem, action, cand_q=""):
+    """Cancel+repost ONE resting order at the SAME price with a new remaining size (no amend
+    API exists — verified 2026-12-28; queue position is burned, guards limit frequency).
+    Bookkeeping updates tail_cost / beta_total / spend_by_slug by the delta so later DF math
+    and deploy()'s cap checks see post-resize reality. Returns (ok, released_usd_signed):
+    positive = cash freed (shrink / order gone), negative = cash consumed (scale-up).
+    FAIL-SAFE DISCLOSURE: if the cancel lands but the repost fails, the order is GONE and its
+    full cost counts as released — noted loudly here and journaled for manual review."""
+    global beta_total
+    v = rest_scores[tok]
+    old_rem = v["rem"]
+    old_cost = v["own_cost"]
+    new_rem = max(0.0, round(float(new_rem), 1))
+    new_cost = new_rem * v["px"]
+    try:
+        c.cancel_orders([v["oid"]])
+    except Exception as e:
+        note(f"[resize-FAIL] cancel errored tok {tok[:16]} ({v['label'][:30]}): {str(e)[:70]}")
+        return False, 0.0
+    time.sleep(1.0)
+    oid2 = rp.place(c, tok, "BUY", v["px"], new_rem)
+    released = old_cost - new_cost
+    if oid2:
+        v["rem"] = new_rem; v["own_cost"] = new_cost; v["oid"] = str(oid2)
+        tail_cost[v["bucket"]] = max(0.0, tail_cost.get(v["bucket"], 0.0) - released)
+        if v["crypto"]:
+            beta_total -= released
+        if v["slug"]:
+            spend_by_slug[v["slug"]] = max(0.0, spend_by_slug.get(v["slug"], 0.0) - released)
+        resize_cd[tok] = time.time()
+        rst["resize_cd"] = resize_cd
+        save_state(rst)                       # crash-safe persistence (house pattern)
+        resizes_run[0] += 1
+        resize_journal.append({"ts": NOW.strftime("%Y-%m-%dT%H:%M:%SZ"), "kind": "resize", "action": action,
+                               "tok": tok, "label": v["label"], "px": v["px"], "old_rem": old_rem,
+                               "new_rem": new_rem, "released": round(released, 2), "cand": cand_q[:56],
+                               "verdict": "REPOSTED"})
+        return True, released
+    note(f"[resize-FAIL] {v['label'][:38]} CANCELLED but repost FAILED (crossing/rejected/stale) — "
+         f"order gone, ${released:,.2f} released to cash; reconcile via next tick's venue scan")
+    v["rem"] = 0.0; v["own_cost"] = 0.0; v["eligible"] = False
+    tail_cost[v["bucket"]] = max(0.0, tail_cost.get(v["bucket"], 0.0) - old_cost)
+    if v["crypto"]:
+        beta_total -= old_cost
+    if v["slug"]:
+        spend_by_slug[v["slug"]] = max(0.0, spend_by_slug.get(v["slug"], 0.0) - old_cost)
+    resize_cd[tok] = time.time()
+    rst["resize_cd"] = resize_cd
+    save_state(rst)
+    resizes_run[0] += 1
+    resize_journal.append({"ts": NOW.strftime("%Y-%m-%dT%H:%M:%SZ"), "kind": "resize", "action": action,
+                           "tok": tok, "label": v["label"], "px": v["px"], "old_rem": old_rem,
+                           "new_rem": new_rem, "released": round(old_cost, 2), "cand": cand_q[:56],
+                           "verdict": "GONE-REPOST-FAILED"})
+    return True, old_cost                     # money IS free despite the failed post — disclose, don't hide
+
+
+def divest_to_feed(rows):
+    """Shrink the lowest-score eligible resting orders to fund higher-score candidates THIS tick
+    (owner ruling 2026-12-28). Candidates are consumed in deploy_order() — exactly the order
+    deploy() places them. Per-candidate need approximates deploy()'s PRE-ROOM clip (zone nominal
+    capped by 40%-of-book-notional); deploy() re-verifies everything at place time, so the
+    approximation only affects how much cash is freed, never what may deploy. Terminates: every
+    iteration either increments resizes_run (bounded by MAX_RESIZES) or marks one source
+    ineligible (bounded by len(rest_scores)). Returns USD freed."""
+    freed_total = 0.0
+    acted = set()
+    for cand in deploy_order(rows):
+        cs = cand.get("score")
+        if cs is None or resizes_run[0] >= MAX_RESIZES:
+            continue
+        nominal = 200.0 if (cand.get("bb") or 0) >= 0.95 else 100.0
+        need = min(nominal, 0.40 * (cand.get("bd") or 0) * (cand.get("bb") or 0))
+        got = 0.0
+        while got < need and resizes_run[0] < MAX_RESIZES:
+            src_tok = pick_divest_source(rest_scores, cs, exclude=acted,
+                                         cooldown_ok=lambda tk, nw: resize_cd.get(tk, 0) + RESIZE_COOLDOWN_S <= nw,
+                                         now=time.time())
+            if not src_tok:
+                break
+            v = rest_scores[src_tok]
+            src_score = v.get("score")
+            step_sh = round(v["rem"] * STEP, 1)
+            tgt = round(v["rem"] - step_sh, 1)
+            if step_sh < 0.1 or tgt < v["omin"]:
+                v["eligible"] = False     # cannot shrink validly — leave untouched (fail-safe to status quo)
+                note(f"[resize-skip] {v['label'][:38]} — {STEP:.0%} step would breach venue min_order_size ({v['omin']} sh)")
+                continue
+            if v.get("ba") is not None and v["px"] >= v["ba"]:
+                v["eligible"] = False     # crossed book — a repost would cross; defer to next tick
+                note(f"[resize-skip] {v['label'][:38]} — px at/above ask; repost deferred (would cross)")
+                continue
+            if DRY:
+                sim = step_sh * v["px"]
+                freed_total += sim; got += sim
+                acted.add(src_tok)
+                resizes_run[0] += 1
+                resize_journal.append({"ts": NOW.strftime("%Y-%m-%dT%H:%M:%SZ"), "kind": "resize", "action": "shrink",
+                                       "tok": src_tok, "label": v["label"], "px": v["px"], "old_rem": v["rem"],
+                                       "new_rem": tgt, "released": round(sim, 2), "cand": cand["q"][:56],
+                                       "verdict": "DRY-RUN-SIMULATED"})
+                note(f"[dry-run] would shrink {v['label'][:34]} {v['rem']:.1f}->{tgt:.1f} sh (${sim:,.2f}) "
+                     f"feeding '{cand['q'][:30]}' (cand {cs:.3f} vs src {src_score:.3f})")
+                continue
+            ok, released = execute_resize(src_tok, tgt, "shrink", cand_q=cand["q"])
+            acted.add(src_tok)
+            if ok and released > 0:
+                freed_total += released
+                got += released
+                resize_actions.append(f"{v['label'][:26]} shrunk -${released:,.2f} feeding '{cand['q'][:30]}'")
+                note(f"[resize:shrink] {v['label'][:38]} -> {tgt:.1f} sh (${released:,.2f} freed) "
+                     f"feeding '{cand['q'][:34]}' (cand {cs:.3f} vs src {src_score:.3f}, margin {HYST}x)")
+            elif not ok:
+                note(f"[resize-skip] {v['label'][:38]} — cancel errored; untouched")
+    return freed_total
+
 budget_normal = unpinned - CUSHION
 placed_normal = []
 if budget_normal >= MIN_CLIP:
     rows = hunt(VEL_NORMAL)
     n_normal_cands = len(rows)
     note(f"[hunt normal] {len(rows)} candidates >= {VEL_NORMAL}%/d")
+    score_candidates(rows, "normal")          # owner ruling 2026-12-28: ordinal scores on candidates
+    if PHASE in ("divest", "full"):
+        freed_n = divest_to_feed(rows)
+        if freed_n > 0 and not DRY:
+            raw_n = int(c.get_balance_allowance(BalanceAllowanceParams(asset_type=AssetType.COLLATERAL))["balance"]) / 1e6
+            oo_n = c.get_open_orders()
+            pin_n = sum((float(o["original_size"]) - float(o.get("size_matched") or 0)) * float(o["price"])
+                        for o in oo_n if o.get("side") == "BUY")
+            unpinned = raw_n - pin_n
+            budget_normal = unpinned - CUSHION
+            note(f"[rebalance normal] freed ${freed_n:,.2f} via resizes -> budget_normal ${budget_normal:,.2f}")
     placed_normal = deploy(rows, budget_normal, "normal")
     # refresh held-set from the live book so the relaxed hunt can't re-target a market
     # the normal tier just placed this run (owner-run 2026-12-21: silent-skip bug)
@@ -630,18 +986,82 @@ if unpinned2 > RELAX_RESERVE and budget >= MIN_CLIP:
     rows = hunt(VEL_RELAXED, 72.0, 96.0)   # owner ruling 2026-12-26: relaxed tier targets the 72-96h horizon (slow legs for idle capital); normal tier keeps 12-96h
     n_relaxed_cands = len(rows)
     note(f"[hunt relaxed] {len(rows)} candidates >= {VEL_RELAXED}%/d (free {unpinned2:,.2f} > {RELAX_RESERVE})")
+    score_candidates(rows, "relaxed")      # owner ruling 2026-12-28
+    if PHASE in ("divest", "full"):
+        freed_r = divest_to_feed(rows)
+        if freed_r > 0 and not DRY:
+            raw_r = int(c.get_balance_allowance(BalanceAllowanceParams(asset_type=AssetType.COLLATERAL))["balance"]) / 1e6
+            oo_r = c.get_open_orders()
+            pin_r = sum((float(o["original_size"]) - float(o.get("size_matched") or 0)) * float(o["price"])
+                        for o in oo_r if o.get("side") == "BUY")
+            unpinned2 = raw_r - pin_r
+            budget = (unpinned2 - RELAX_RESERVE) if unpinned2 > RELAX_RESERVE else 0.0
+            note(f"[rebalance relaxed] freed ${freed_r:,.2f} via resizes -> budget ${budget:,.2f}")
     placed2 = deploy(rows, budget, "relaxed")
     if placed2 and not DRY:
         rp.telegram(f"🟡 Order-hygiene cron DEPLOY (RELAXED tier >={VEL_RELAXED}%/day, excess above ${RELAX_RESERVE:.0f}): " +
                     "; ".join(f"{q[:34]} {s} sh @ {p} ({v:.2f}%/d)" for q, s, p, v, _ in placed2) + f". Maker post-only. {cash_line()}")
+
+# ---- merit scale-ups (owner ruling 2026-12-28; PHASE=="full" ONLY) ----
+# Leftover idle capital ABOVE RELAX_RESERVE that neither tier could place flows to the
+# highest-scoring resting orders, +<=STEP per run, under the FULL existing cap stack (zone
+# nominals, 40%-of-book-notional at the LIVE book, scenario-tail room, crypto-per-market room)
+# and every churn guard. Resizing never changes raw balance (collateral only moves pinned<->free),
+# so §2's `raw` stays valid for the reserve arithmetic; cooldowns set by execute_resize make
+# double-resizes of one order within a run impossible.
+if PHASE == "full" and not DRY:
+    oo_s = c.get_open_orders()
+    pin_s = sum((float(o["original_size"]) - float(o.get("size_matched") or 0)) * float(o["price"])
+                for o in oo_s if o.get("side") == "BUY")
+    scale_budget = max(0.0, (raw - pin_s) - RELAX_RESERVE)
+    if scale_budget > 10.0:
+        note(f"[scale] leftover above ${RELAX_RESERVE:.0f} reserve: ${scale_budget:,.2f} — ranking restings by score")
+        ranked = sorted(((v.get("score") or 0.0), tok) for tok, v in rest_scores.items() if v.get("eligible"))
+        ranked.reverse()
+        for _scx, tok in ranked:
+            if resizes_run[0] >= MAX_RESIZES or scale_budget < 10.0:
+                break
+            v = rest_scores[tok]
+            if resize_cd.get(tok, 0) + RESIZE_COOLDOWN_S > time.time():
+                continue
+            b = jget(f"{CLOB}/book", {"token_id": tok}) or {}
+            bids = sorted(((float(x["price"]), float(x["size"])) for x in b.get("bids", []) or []), reverse=True)
+            asks = sorted(((float(x["price"]), float(x["size"])) for x in b.get("asks", []) or []))
+            if not bids or not asks:
+                continue
+            bb_l, bd_l = bids[0]; ba_l = asks[0][0]
+            if v["px"] >= ba_l:
+                continue                                    # crossing repost — defer to next tick
+            cur_cost = v["rem"] * v["px"]
+            nominal = 200.0 if bb_l >= 0.95 else 100.0
+            tgt_cost = min(cur_cost * (1 + STEP), nominal, 0.40 * bd_l * bb_l)
+            tgt_cost = min(tgt_cost, cur_cost + max(0.0, bucket_cap(v["bucket"], total_val) - tail_cost.get(v["bucket"], 0.0)))
+            if v["crypto"] and v["slug"]:
+                tgt_cost = min(tgt_cost, cur_cost + max(0.0, CRYPTO_MARKET_CAP * total_val - spend_by_slug.get(v["slug"], 0.0)))
+            tgt_sh = round(tgt_cost / v["px"], 1)
+            delta = tgt_cost - cur_cost
+            if tgt_sh - v["rem"] < 0.5 or delta < 5.0:
+                continue
+            ok, released = execute_resize(tok, tgt_sh, "scale")
+            if ok and released < 0:                         # negative release = cash consumed
+                scale_budget += released
+                resize_actions.append(f"{v['label'][:26]} scaled up +${-released:,.2f} (score {_scx:.3f})")
+                note(f"[resize:scale] {v['label'][:38]} -> {tgt_sh:.1f} sh (+${delta:,.2f}, score {_scx:.3f}, budget left ${scale_budget:,.2f})")
+            elif not ok:
+                note(f"[resize-skip] {v['label'][:38]} — cancel errored; untouched")
+
+if resize_actions and not DRY:
+    rp.telegram("🔄 Value-weighted rebalance (PHASE=" + PHASE + "): " + " | ".join(resize_actions[:MAX_RESIZES])
+                + f". Guards: hysteresis {HYST}x, step <= {STEP:.0%}/run, cooldown {RESIZE_COOLDOWN_S // 3600}h/order,"
+                  f" max {MAX_RESIZES}/run. {cash_line()}")
 n_placed = len(placed_normal) + (len(placed2) if "placed2" in dir() else 0)
 # owner ruling 2026-12-26 (noise reduction): idle notices throttled — the first idle after
 # activity always notifies; consecutive idles at most 1 per 12h. State in hygiene_state.json.
 st = load_state()
 _now = time.time()
-if cancels or n_placed > 0:
+if cancels or n_placed > 0 or resizes_run[0] > 0:
     st["last_activity"] = _now
-if not DRY and n_placed == 0 and not cancels and (budget_normal >= MIN_CLIP or budget >= MIN_CLIP):
+if not DRY and n_placed == 0 and not cancels and resizes_run[0] == 0 and (budget_normal >= MIN_CLIP or budget >= MIN_CLIP):
     _last_idle = float(st.get("last_idle_notice", 0))
     if _now - _last_idle >= 12 * 3600 or _last_idle < float(st.get("last_activity", 0)):
         # R11: deployable cash existed but nothing qualified — say so explicitly and park
@@ -660,4 +1080,13 @@ if not DRY:
     os.system('pkill -f "[m]onitor_carry.py"')
     time.sleep(1)
     os.system(f'cd /tmp/opencode && : > monitor_carry.log && setsid nohup python3 monitor_carry.py > monitor_carry.log 2>&1 < /dev/null &')
+# score/resize journal flush (calibration dataset for the fill model + resize audit trail)
+if not DRY and (score_rows or resize_journal):
+    try:
+        with open(SCORES_FILE, "a") as sf:
+            for _row in score_rows + resize_journal:
+                sf.write(json.dumps(_row) + "\n")
+        note(f"[scores] wrote {len(score_rows)} score row(s) + {len(resize_journal)} resize row(s) -> out/order_scores.jsonl")
+    except Exception as _se:
+        note(f"[scores] JOURNAL WRITE FAILED: {str(_se)[:80]}")
 note(f"[done] {'DRY-RUN ' if DRY else ''}{NOW.strftime('%Y-%m-%d %H:%M UTC')}")
