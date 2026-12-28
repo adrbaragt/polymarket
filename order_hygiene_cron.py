@@ -181,6 +181,41 @@ def tail_of(q, out=""):
     else: d = "base"
     return f"{driver}-{d}"
 
+# OWNER DIRECTIVE 2026-12-28 (~08:0xZ): "Breakdown in your suggested families and remove
+# the overall OTHER cap." — the residual OTHER drawer is SUBDIVIDED into scenario families
+# (keyword-routed, first match wins, conservative fallback RESIDUAL). Named-driver buckets
+# (BTC*/ETH*/GEO/EQUITY/BO/GPU) are NEVER rerouted: family logic fires only when tail_of()
+# returns exactly "OTHER". Per the directive there is NO aggregate OTHER ceiling anymore;
+# each family carries the STANDARD 20%-of-TV scenario cap uniformly (no day-one tuning —
+# §4 spec discipline: fixes judged on post-ship data only). RESIDUAL keeps the standard
+# family cap under this reading; a literally-uncapped residual is a one-line change await-
+# ing a further owner word. Migration map probed pre-patch and reconciling to the penny:
+# out/family_breakdown_20261228.md ($2,276.69 across 10 families, max member-share 12.8%).
+FAMILY_RULES = [
+    ("MATHAI",   r"ai lab announces|conjecture|collatz|riemann|yang[ -]?mills|p vs np|ramsey|hadamard|hodge|twin[ -]?prime|odd[ -]?perfect|solution to the|proof of"),
+    ("AIRACE",   r"best ai model|chatbot arena|lmarena|artificial analysis|leaderboard|best .{0,20}ai model"),
+    ("CONFLICT", r"military action|military clash|invade|invasion|strike on|attack on|missile|blockade|troops|escalat|war with"),
+    ("POLPER",   r"custody|arrested|out as |resignation|removal|secretary[- ]gen|disarm|leadership change|leave the|dictator|maduro|putin|xi jinping|netanyahu"),
+    ("CRYPTALT", r"\bxrp\b|ripple|solana|\bsol\b|dogecoin|\bdoge\b|shiba|pepe|cardano|\bada\b|avalanche|\bavax\b|\btron\b|\bbnb\b|litecoin|chainlink|polkadot|\bsui\b|aptos"),
+    ("NOVELTY",  r"tweets? |post \d|twitter|x post|pregnant|billboard|hot 100|netflix|ariana|taylor swift|drake|kanye|\bsong\b|album"),
+    ("TRADECON", r"tariff|trade (deal|agreement|war)|diplomatic agreement|\bfed\b|federal reserve|interest rate|upper bound|recession|\bgdp\b|\bcpi\b|inflation|nonfarm|jobs report"),
+    ("ELECTIONS",r"election|turnout|referendum|prime minist|presidenti|parliament|senate|\bmayor\b|electoral|ballot"),
+    ("HEALTHST", r"measles|cases in the|death toll|outbreak|epidemic|hottest year|warmest|record high temperature|snowfall"),
+]
+_FAMILY_COMPILED = [(n, re.compile(rx, re.I)) for n, rx in FAMILY_RULES]
+
+def family_of(question):
+    for name, rx in _FAMILY_COMPILED:
+        if rx.search(str(question)):
+            return name
+    return "RESIDUAL"
+
+def tail_fam(question, outcome):
+    """Family-aware bucket label (owner directive 2026-12-28): named drivers pass through
+    untouched; ONLY a bare OTHER result routes to a scenario family."""
+    t = tail_of(question, outcome)
+    return family_of(question) if t == "OTHER" else t
+
 SPORTS = re.compile(r"\bvs\.?\b|moneyline|over/under|exact score|scoreline|series score|corner|penalty kick|win the match|to win the|match result|win on \d{4}-|: anytime|spread:|handicap|\bnba\b|\bnfl\b|\bmlb\b|\bnhl\b|premier league|champions league|uefa|fifa|serie a|la liga|bundesliga|world cup|olympic|super bowl|\bfc\b|\bsc\b|\bafc\b|\bcf\b|grand prix|motogp|cricket|draw\?|win\?", re.I)
 R6 = re.compile(r"tweet|mention|phrase|character|instagram|tiktok|youtube|twitch|streamer|subscriber|viewership|netflix|chart|leaderboard|openrouter|market share|speaker|attend|summit|certif|trends|top \d+|no-confidence|ballot|vote count|polling|poll shows|approval|exit poll|earnings|revenue|eps\b|ipo\b|guidance|times during|\d+\+ times|hug\b|truth social|earthquake", re.I)
 WEATHER = re.compile(r"temperature|rainfall|snow|degree|fahrenheit|celsius|forecast|inches of|snowfall|wind speed|hurricane|tornado", re.I)
@@ -327,7 +362,7 @@ for x in pos:
     sz = float(x.get("current_size") or 0)
     if sz <= 0.5:
         continue
-    t = tail_of(str(x.get("title") or ""), str(x.get("outcome") or ""))
+    t = tail_fam(str(x.get("title") or ""), str(x.get("outcome") or ""))
     tail_cost[t] = tail_cost.get(t, 0.0) + float(x.get("entry_cost_usdc") or 0)
     total_val += float(x.get("current_value") or 0)
     if x.get("slug"):
@@ -345,7 +380,7 @@ for tok, meta in tracked.items():
         if tok in _t: _out = _o[_t.index(tok)]
     except Exception:
         pass
-    t = tail_of(str(d.get("question") or ""), _out)
+    t = tail_fam(str(d.get("question") or ""), _out)
     tail_cost[t] = tail_cost.get(t, 0.0) + (float(o["original_size"]) - float(o.get("size_matched") or 0)) * float(o["price"])
     if d.get("slug"):
         held_slugs.add(str(d.get("slug")))
@@ -385,7 +420,7 @@ for _o in oo2:
     if _outcome is None or not _q_m:
         _attr_unmapped += 1
         continue
-    _t = tail_of(_q_m, _outcome)
+    _t = tail_fam(_q_m, _outcome)
     tail_cost[_t] = tail_cost.get(_t, 0.0) + _rem_px
     _attr_added += _rem_px
 note(f"[tails] wallet-wide attribution: +${_attr_added:,.2f} across {len(oo2) - _attr_tracked_skip - _attr_unmapped} resting orders"
@@ -441,7 +476,7 @@ def hunt(vel_floor, hrs_lo=12.0, hrs_hi=96.0):
                     # floor would be a no-op (tot<=5 binds cost >= 0.952 regardless). §4 gate 2.
                     continue
                 rows.append(dict(q=q[:56], slug=m.get("slug"), out=out, tok=tok, bb=bb, bd=bd,
-                                 tot=round(tot, 2), hrs=round(hrs, 1), vel=round(vel, 2), tail=tail_of(q, out),
+                                 tot=round(tot, 2), hrs=round(hrs, 1), vel=round(vel, 2), tail=tail_fam(q, out),
                                  crypto=crypto_asset))
         time.sleep(0.1)
     rows.sort(key=lambda r: -r["vel"])
