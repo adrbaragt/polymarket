@@ -1,6 +1,6 @@
 # Compounding audit — weekly realized-pace vs projection
 
-_Latest: audit #1 @ 2026-12-27T20:01:19Z · generator: compounding_audit.py · cron Mon 09:33 UTC._
+_Latest: audit #2 @ 2026-12-28T09:33:01Z · generator: compounding_audit.py · cron Mon 09:33 UTC._
 
 **Method:** pnl basis identical to panel 3 (Equity − seed − net external flows).
 Rate anchors: LULL 0.25 %/d fixed floor · CENTRAL self-calibrating = trailing 7-day $/day ÷ current equity ·
@@ -15,21 +15,22 @@ HOT = post-largest-deposit era rate (shown only once the era sample ≥ 3 days).
 
 | metric | value |
 |---|---|
-| Equity (now) | $5,568.44 |
-| PnL since inception | $+628.67 |
-| 7-day pace | $29.58/day (1.721 %/d of start equity) |
-| 14-day pace | $28.70/day |
-| Post-deposit era rate | $52.67/day = 0.957 %/d (PROVISIONAL, sample <3 d) |
-| Central rate (self-calibrating) | 0.531 %/day · doubling ~131 d |
+| Equity (now) | $5,458.50 |
+| PnL since inception | $+518.73 |
+| 7-day pace | $12.55/day (0.726 %/d of start equity) |
+| 14-day pace | $20.75/day |
+| Post-deposit era rate | $8.31/day = 0.151 %/d |
+| Central rate (self-calibrating) | 0.230 %/day · doubling ~302 d |
 | §9 regime test | banked $71.49 = 30.6 % of (banked+unrealized) growth → **mixed / watch** |
-| Vs previous audit | BASELINE ESTABLISHED (first row; comparisons start next week) |
+| Vs previous audit's central trajectory | -2.27 % → ON track |
 
 ## Forward projection rows (from current equity)
 
 | anchor | 30 d | 91 d | 182 d | 365 d |
 |---|---|---|---|---|
-| lull 0.25 %/d | $6,002 | $6,989 | $8,772 | $13,853 |
-| central | $6,528 | $9,018 | $14,605 | $38,510 |
+| lull 0.25 %/d | $5,883 | $6,851 | $8,599 | $13,579 |
+| central | $5,848 | $6,727 | $8,291 | $12,623 |
+| hot era | $5,848 | $6,727 | $8,291 | $12,623 |
 
 ## History
 
