@@ -345,6 +345,25 @@ list silently drops whole fills. Reconcile against (a) `get_order(id)` (still re
   every cycle reads `/tmp/opencode/calibration_alert.json` and adds +0.02¢ to all floors while an
   alert is live (breaker notice sent once per distinct alert via `hygiene_state.json`); and every
   successful placement appends an entry-cell attribution row to `out/entry_cells.jsonl`.
+  **Value-weighted rebalancer (chartered owner ruling 2026-12-28 ~22:0xZ; FULL spec + rulings in
+  §12):** between the cancel test and redeploy, every resting BUY order and every hunt candidate
+  is scored P(fill-before-resolution) × DF × forward-edge %/day as an ordinal ranking score
+  (wick-sleeve tokens exempt — the owner exemption extends to resizing; SELL side stays scan-only).
+  SHIPPED 2026-12-28 as PHASE="shadow" (score+log only, no actions): scores/components/actions
+  journal to `out/order_scores.jsonl` — the fill-model calibration dataset. Phase gates: "divest"
+  adds shrink-to-feed (lowest-score restings fund higher-score candidates in the same tick,
+  deploy-order preserved via the shared `deploy_order()`), "full" adds merit scale-ups from
+  leftover idle capital above the $200 reserve; ACCELERATE path reserved to owner = one-line
+  dated flip of the PHASE constant, never unilateral. Churn guards (resizes are cancel+repost —
+  `py_clob_client_v2` has NO amend endpoint, verified 2026-12-28, so every resize burns queue
+  position): 1.25× relative hysteresis, ≤±25% step/run, 24h per-order cooldown
+  (`hygiene_state.json.resize_cd`, crash-safe persisted), ≤6 resizes/run total, venue
+  `orderMinSize` floor (sub-min target leaves the order untouched), non-crossing repost required;
+  cancel-landed/repost-failed is disclosed loudly (`GONE-REPOST-FAILED`), never silently absorbed.
+  Resize notifications join the Telegram discipline above (🔄, batched once per run, cash line
+  included) and count as activity for the idle throttle. Eligibility gates, R2 re-verification,
+  tail/crypto caps and the placement-order doctrine are unchanged — the rebalancer layers onto
+  ruled doctrine, never replaces it.
 
 ---
 
@@ -874,4 +893,6 @@ Do not quote S1 yield without the fill caveat attached.
 
 **Invariants kept:** eligibility gates, deploy-order doctrine (GPU/non-crypto/crypto priority + S1 cell edges — extracted verbatim to `deploy_order()` so divest funds candidates in exactly the placement order), R2 place-time re-verification with named degraded dimensions, tail/crypto caps, Telegram discipline (resizes notify + count as activity; idle throttle intact), stdlib-only. Divest frees cash IN-TICK (candidate deploys the same run); approximated per-candidate need affects only how much is freed, never what may deploy.
 
-**Artifacts:** scores/components/actions journal `out/order_scores.jsonl`; hermetic suite `tests/test_value_weighted_rebalancer.py` (pure-core units, constant locks, wiring anchors, doc↔code numeric agreement); backup `order_hygiene_cron.py.bak-20261228-preValueWeighting`; `--dry-run` verifies the divest simulation path end-to-end without venue writes.
+**Artifacts:** scores/components/actions journal `out/order_scores.jsonl` — one JSON object per line, three kinds: ORDER rows {ts, kind:"order", tok, q, px, rem, p, top, flow, time, df_family, df_beta, df, edge_per_day, score, bucket, crypto, hrs, action}; CANDIDATE rows add {tier} with kind:"candidate" (action:"hunt"); RESIZE rows {ts, kind:"resize", action(shrink|scale), tok, label, px, old_rem, new_rem, released(signed USD — negative = consumed), cand, verdict(REPOSTED | GONE-REPOST-FAILED | DRY-RUN-SIMULATED)}. The fill-model calibration join key is (tok, ts) against later ticks' venue state; components exist so the heuristic can be refit without re-probing. Hermetic suite `tests/test_value_weighted_rebalancer.py` (pure-core units, constant locks incl. the PHASE=="shadow" pre-acceleration invariant, wiring anchors, doc↔code numeric agreement); backup `order_hygiene_cron.py.bak-20261228-preValueWeighting`; `--dry-run` verifies the divest simulation path end-to-end without venue writes.
+
+**First light (evidence):** the 2026-12-28 22:10 UTC tick ran the shadow phase live and clean — 15 resting orders + 7 candidates scored (22 journal rows written, 0 resize rows), wick/beta overlays computed ($734.75 crypto-beta exposure vs $1,370.81 cap at scan time), zero actions taken, `[done]` logged. Score spread on that pass: saturated GPU-bucket legs 0.007–0.011 (first-divest candidates under the metric), isolated high-DF legs up to 0.346 — consistent with the dry-run simulation and with §12's intent.
