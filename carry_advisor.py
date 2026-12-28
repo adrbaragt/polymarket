@@ -15,6 +15,7 @@ Usage: python3 carry_advisor.py [--days 3] [--lo 0.018] [--hi 0.032]
 """
 import datetime as dt
 import json
+import math
 import os
 import re
 import sys
@@ -31,6 +32,63 @@ CLOB = "https://clob.polymarket.com"
 DATA = "https://data-api.polymarket.com/v2"
 UA = {"User-Agent": "carry-advisor/1.0"}
 MODEL = os.environ.get("CARRY_ADVISOR_MODEL", "qwen/qwen4-35b-a3b")
+
+# --- LLM spend accounting (owner ruling 2026-12-28 ~22:3xZ: end-of-run messages also carry an
+# estimate of consumed tokens, rounded up to the K, and of cost in cents). Every chat/completions
+# attempt BILLS tokens even when the completion comes back empty ("thinking models can spend the
+# budget on reasoning" — see the retry comment in llm_review), so usage accumulates across BOTH
+# attempts and failures alike. Cost source order: explicit usage cost when the response provides
+# one, else the pricing-fallback estimate below. Pricing probed live 2026-12-28 via openrouter
+# /api/v1/models: qwen/qwen4-35b-a3b prompt $0.00000002/tok, completion $0.00000015/tok.
+# Rounding is conservative-up (ceil to K tokens, ceil to whole cents); the segment says "est." —
+# owner asked for estimates, not invoices. Unmeasured responses are counted and disclosed, never
+# silently dropped (house rule).
+LLM_PRICES = {"qwen/qwen4-35b-a3b": (0.00000002, 0.00000015)}   # USD per token, probed 2026-12-28
+LLM_USAGE = {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0,
+             "explicit_cost_usd": 0.0, "unmeasured": 0}
+
+
+def _acc_llm_usage(j):
+    """Fold one chat/completions response's usage into the run accumulator."""
+    u = LLM_USAGE
+    u["calls"] += 1
+    usage = j.get("usage") if isinstance(j, dict) else None
+    if isinstance(usage, dict):
+        u["prompt_tokens"] += int(usage.get("prompt_tokens") or 0)
+        u["completion_tokens"] += int(usage.get("completion_tokens") or 0)
+        ec = usage.get("cost")
+        if not isinstance(ec, (int, float)) or ec <= 0:
+            ec = j.get("cost")
+        if isinstance(ec, (int, float)) and ec > 0:
+            u["explicit_cost_usd"] += float(ec)
+    else:
+        u["unmeasured"] += 1
+
+
+def fmt_llm_spend():
+    """End-of-run spend segment ('' when nothing was called). Tokens ceil to K, cents ceil to
+    whole cents (conservative), 'est.' labelled. Unknown model pricing -> tokens-only disclosure."""
+    u = LLM_USAGE
+    tot = u["prompt_tokens"] + u["completion_tokens"]
+    if u["calls"] == 0 and tot == 0:
+        return ""
+    if tot == 0 and u["explicit_cost_usd"] <= 0:
+        return f"{u['calls']} call(s), usage unreported"   # nothing measurable reported — say so plainly
+    parts = []
+    if tot > 0:
+        parts.append(f"≈{int(math.ceil(round(tot / 1000.0, 9)))}K tok")
+    if u["explicit_cost_usd"] > 0:
+        parts.append(f"≈{int(math.ceil(round(u['explicit_cost_usd'] * 100.0, 6)))}¢ est.")
+    elif tot > 0:
+        p = LLM_PRICES.get(MODEL)
+        if p:
+            usd = u["prompt_tokens"] * p[0] + u["completion_tokens"] * p[1]
+            parts.append(f"≈{int(math.ceil(round(usd * 100.0, 6)))}¢ est.")
+        else:
+            parts.append("cents n/a (model pricing unknown)")
+    if u["unmeasured"]:
+        parts.append(f"+{u['unmeasured']} unmeasured call(s)")
+    return " · ".join(parts) if parts else f"{u['calls']} call(s), usage unreported"
 EXCLUDE = re.compile(r"tweet|truth social|\bposts?\b|say\b|says\b|keynote|interview|word|phrase", re.I)
 # sports exclusion: too volatile for the carry book. The generic "sports" tag is applied
 # to non-sports events too, so only SPECIFIC league/sport tags count, plus a regex
@@ -295,6 +353,7 @@ def llm_review(payload):
                                               "X-Title": "carry-advisor"})
         try:
             j = json.load(urllib.request.urlopen(req, timeout=180))
+            _acc_llm_usage(j)   # owner ruling 2026-12-28: bill every attempt, success or empty
             content = (j["choices"][0]["message"] or {}).get("content")
             if content and content.strip():
                 return content, None
@@ -370,11 +429,14 @@ def main():
     # f-strings formatted None with :,.2f and crashed the whole 08:00 advisory run.
     def _usd(v):
         return f"${v:,.2f}" if v is not None else "n/a"
+    _spend_seg = fmt_llm_spend()
     head = (f"💼 Carry advisor {now:%m-%d %H:%M} UTC\n"
             f"Funds: {_usd(raw)} raw / {_usd(reserved)} reserved / {_usd(spendable)} spendable; "
             f"open positions {_usd(pos_value)}\n"
             f"Scan: {len(cands)} in-band markets in <={days:g}d ({lo:.0%}-{hi:.0%}), "
-            f"{len(nm)} near-miss for context\n\n")
+            f"{len(nm)} near-miss for context\n"
+            + (f"LLM spend: {_spend_seg}\n" if _spend_seg else "")
+            + "\n")
     msg = (head + review)[:3900]
     ok = telegram(msg)
     print(f"\ntelegram sent: {ok}")

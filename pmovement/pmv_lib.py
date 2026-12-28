@@ -15,6 +15,7 @@ Pieces:
   ledger_*         JSONL append-only bracket ledger
 """
 import json
+import math
 import os
 import re
 import time
@@ -253,6 +254,65 @@ LLM_SYS = (
     "Answer exactly one line: DECIDED | NOT_DECIDED | UNCERTAIN — reason (max 25 words).")
 
 
+# --- LLM spend accounting (owner ruling 2026-12-28 ~22:3xZ; same semantics as carry_advisor's
+# copy — kept identical so both end-of-run outputs round and disclose the same way). Accumulator
+# is process-wide: every llm() call in a script's run folds in here, including failed/empty
+# completions (reasoning burns budget). Pricing probed live 2026-12-28 via openrouter
+# /api/v1/models for qwen/qwen4-35b-a3b (the configured engine model): prompt $0.00000002/tok,
+# completion $0.00000015/tok. Explicit response cost wins when present; unknown model pricing
+# degrades to tokens-only disclosure; unmeasured responses counted, never silently dropped.
+LLM_PRICES = {"qwen/qwen4-35b-a3b": (0.00000002, 0.00000015)}   # USD per token, probed 2026-12-28
+LLM_USAGE = {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0,
+             "explicit_cost_usd": 0.0, "unmeasured": 0}
+
+
+def _acc_llm_usage(j):
+    """Fold one chat/completions response's usage into the run accumulator."""
+    u = LLM_USAGE
+    u["calls"] += 1
+    usage = j.get("usage") if isinstance(j, dict) else None
+    if isinstance(usage, dict):
+        u["prompt_tokens"] += int(usage.get("prompt_tokens") or 0)
+        u["completion_tokens"] += int(usage.get("completion_tokens") or 0)
+        ec = usage.get("cost")
+        if not isinstance(ec, (int, float)) or ec <= 0:
+            ec = j.get("cost")
+        if isinstance(ec, (int, float)) and ec > 0:
+            u["explicit_cost_usd"] += float(ec)
+    else:
+        u["unmeasured"] += 1
+
+
+def fmt_llm_spend():
+    """End-of-run spend segment ('' when nothing was called). Tokens ceil to K, cents ceil to
+    whole cents (conservative), 'est.' labelled."""
+    u = LLM_USAGE
+    tot = u["prompt_tokens"] + u["completion_tokens"]
+    if u["calls"] == 0 and tot == 0:
+        return ""
+    if tot == 0 and u["explicit_cost_usd"] <= 0:
+        return f"{u['calls']} call(s), usage unreported"   # nothing measurable reported — say so plainly
+    parts = []
+    if tot > 0:
+        parts.append(f"≈{int(math.ceil(round(tot / 1000.0, 9)))}K tok")
+    if u["explicit_cost_usd"] > 0:
+        parts.append(f"≈{int(math.ceil(round(u['explicit_cost_usd'] * 100.0, 6)))}¢ est.")
+    elif tot > 0:
+        try:
+            mdl = (cfg().get("llm") or {}).get("model", "")
+        except Exception:
+            mdl = ""
+        p = LLM_PRICES.get(mdl)
+        if p:
+            usd = u["prompt_tokens"] * p[0] + u["completion_tokens"] * p[1]
+            parts.append(f"≈{int(math.ceil(round(usd * 100.0, 6)))}¢ est.")
+        else:
+            parts.append("cents n/a (model pricing unknown)")
+    if u["unmeasured"]:
+        parts.append(f"+{u['unmeasured']} unmeasured call(s)")
+    return " · ".join(parts) if parts else f"{u['calls']} call(s), usage unreported"
+
+
 def llm(prompt):
     key = env(STD_ENV, "OPENROUTER_API_KEY")
     if not key:
@@ -269,6 +329,7 @@ def llm(prompt):
     try:
         with urllib.request.urlopen(req, timeout=120) as r:
             j = json.load(r)
+        _acc_llm_usage(j)   # owner ruling 2026-12-28: bill every call, success or empty
         return ((j.get("choices") or [{}])[0].get("message") or {}).get("content")
     except Exception:  # noqa: BLE001
         return None

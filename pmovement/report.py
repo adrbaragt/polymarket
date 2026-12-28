@@ -196,7 +196,7 @@ Paper-only engine: no orders are ever placed. Unlock rule: an engine earns live 
 only at n≥30 filled brackets with hit-rate ≥ P*+10pts and ≥1%/day net.</p>
 </body></html>"""
 
-    plain = "\n".join([
+    plain_lines = [
         f"POLYMARKET MOVEMENT SLEEVE — {slot.upper()} DIGEST",
         L.iso(L.now_ts()) + " UTC", head, "",
         "ENGINE SCOREBOARD (retro | fwd | verdict)", *plain_tbl, "",
@@ -204,8 +204,15 @@ only at n≥30 filled brackets with hit-rate ≥ P*+10pts and ≥1%/day net.</p>
         f"OPEN BRACKETS ({len(fwd_open)})", *open_plain[1:], "",
         "TOP REJECTS 24H", *(rej_plain or ["none"]), "",
         "METHOD CORNER", lesson, "", health,
-        "Paper-only: no real orders. Unlock: n>=30, hit >= P*+10pts, >=1%/day.",
-    ])
+    ]
+    # owner ruling 2026-12-28: end-of-run outputs carry the LLM spend estimate (tokens rounded up
+    # to the K, cost in cents, 'est.' labelled); omitted entirely when the run made no billable
+    # calls. Surfaces on the digest email body (this sleeve reports by email — no TG digest exists).
+    _sp = L.fmt_llm_spend()
+    if _sp:
+        plain_lines.extend([f"LLM SPEND (this run): {_sp}", ""])
+    plain_lines.append("Paper-only: no real orders. Unlock: n>=30, hit >= P*+10pts, >=1%/day.")
+    plain = "\n".join(plain_lines)
     return subject, html, plain
 
 

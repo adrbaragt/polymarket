@@ -299,7 +299,18 @@ list silently drops whole fills. Reconcile against (a) `get_order(id)` (still re
 - **Advisory loop:** scan → LLM risk-review (probability the gain realises, resolution/
   dispute risk, concentration added to the stated book, ENTER/SKIP + USD size within
   spendable cash) → Telegram brief. The advisor **places nothing**; execution happens
-  only on explicit owner approval or via pre-armed deployers (§7.2).
+  only on explicit owner approval or via pre-armed deployers (§7.2). Since owner ruling
+  2026-12-28 (~22:3xZ) the verdict brief also carries a per-run **LLM spend estimate** —
+  consumed tokens rounded up to the K and cost in cents, 'est.' labelled: every
+  chat/completions attempt is accounted for (including retries whose completions came back
+  empty; reasoning burns budget), from the response usage field when present, else the
+  pricing fallback probed 2026-12-28 (qwen/qwen4-35b-a3b: $0.02/M prompt, $0.15/M
+  completion); unknown model pricing degrades to tokens-only disclosure; unmeasured
+  responses are counted and disclosed, never silently dropped. The same accumulator lives
+  in `pmovement/pmv_lib.llm()` and surfaces on the movement digest (email body — this
+  sleeve has no TG digest). The hygiene cron carries NO spend line because it consumes
+  zero paid tokens: its APIs are free, and its 'openrouter' string is an exclusion-regex
+  keyword only (owner question 2026-12-28, answered: "report LLM spend where it exists").
 - **One-shot armed deployers** (the standard execution primitive): state file (JSON,
   idempotent, records deployed legs + skips), re-scan and re-quote live at trigger time,
   **skip-not-chase** if a leg repriced out of band, hard caps from the trigger's mandate
