@@ -39,6 +39,14 @@ with leftover idle capital. PHASE: shadow (score+log only) -> divest -> full; ac
 one-line PHASE constant on owner word. Scores+components+actions journal to out/order_scores.jsonl
 (calibration dataset for the fill model, S1 pattern). Eligibility gates, deploy-order doctrine,
 R2, tail/crypto caps and TG discipline are UNCHANGED — the rebalancer layers onto ruled doctrine.
+
+hygiene_runs.db telemetry (owner ruling 2026-12-28 ~22:5xZ; doctrine §12): every run persists its
+full decision-time record — lifecycle row (stale 'running' = crash detector), per-order evaluations
+with the complete score decomposition, passed candidates PLUS a bounded near-miss sample (velocity-
+ranked, cap 200/tier/run) with named kill dimensions, resize actions including guard-skips,
+idle-opportunity events, verbatim notes, API counters and phase timings. Nightly annotator
+(grade_hygiene_runs.py) attaches outcomes afterward. Telemetry is fail-safe: any DB error
+discloses in-log and the money path continues; DB writes never gate trading.
 Cancel authority covers the whole wallet (owner-ruled 2026-12-26); every cancel names its
 actor in the Telegram so cross-session attribution stays visible.
 """
@@ -53,6 +61,29 @@ from py_clob_client_v2.clob_types import BalanceAllowanceParams, AssetType
 UA = {"User-Agent": "Mozilla/5.0"}
 G = "https://gamma-api.polymarket.com"
 CLOB = "https://clob.polymarket.com"
+
+# ---- hygiene_runs.db telemetry infrastructure (owner ruling 2026-12-28 ~22:5xZ; doctrine §12) ----
+# Defined at the very top so every call site can reference them regardless of definition order;
+# the DB bootstrap itself lives after note() (where failures can be disclosed in-log).
+# A stale status='running' row in hygiene_runs.db IS the crash detector.
+T_START = time.monotonic()
+MARKS = {}
+
+
+def mark(name):
+    MARKS[name] = int((time.monotonic() - T_START) * 1000)
+
+
+CTR = {"gamma_calls": 0, "book_probes": 0, "trade_probes": 0, "other_http": 0,
+       "http_errors": 0, "place_attempts": 0, "place_failures": 0, "cancel_batches": 0}
+NEAR_MISS_CAP = 200     # owner ruling 2026-12-28: bounded near-miss sample per tier per run
+HDB = None              # hygiene_db module (None = telemetry OFF this run — fail-safe degraded mode)
+DB_CONN = None
+RUN_ID = None
+TOK_EVAL_ROW = {}       # tok -> order_evaluations.rowid (cancel-test insert, §3b enrich, resize update)
+CAND_ROWS = {}          # (tier, tok) -> candidate_evaluations.rowid (score/outcome enrichment)
+_HUNT_REJECTS = []      # gate-rejected markets collected by hunt(); velocity-ranked, capped at insert
+PLACED_USD = [0.0]      # deployed-dollar accumulator (live placements only) for the run summary
 TRACKED = "/tmp/opencode/tracked_orders.json"
 # OWNER RULING 2026-12-26 (wick exemption): sleeve-owned resting bids are protected from the
 # composite cancel test — deep-and-dead parking IS the §5.7 design. Token-attributed via
@@ -188,10 +219,23 @@ def cell_edge(r):
 
 def jget(u, p=None):
     url = u + ("?" + urllib.parse.urlencode(p) if p else "")
+    try:   # API-effort counters for the run-telemetry DB (classification is best-effort by URL)
+        _host = urllib.parse.urlparse(url).hostname or ""
+        if "/book" in url:
+            CTR["book_probes"] += 1
+        elif "data-api.polymarket.com" in _host:
+            CTR["trade_probes"] += 1
+        elif "gamma-api.polymarket.com" in _host:
+            CTR["gamma_calls"] += 1
+        else:
+            CTR["other_http"] += 1
+    except Exception:
+        pass
     try:
         r = urllib.request.Request(url, headers=UA)
         return json.load(urllib.request.urlopen(r, timeout=40))
     except Exception:
+        CTR["http_errors"] += 1
         return None
 
 def tail_of(q, out=""):
@@ -392,8 +436,41 @@ def cash_line():
         return ""
 
 log = []
+NOTE_TS = []
+
+
 def note(msg):
-    log.append(msg); print(msg, flush=True)
+    log.append(msg)
+    NOTE_TS.append(datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+    print(msg, flush=True)
+
+
+# ---- hygiene_runs.db bootstrap (owner ruling 2026-12-28 ~22:5xZ; doctrine §12 "Telemetry & efficiency DB") ----
+# Purpose: measure hygiene-run EFFICIENCY (capital drag, queue-burn ROI, cancel precision, gate
+# yield, placement quality by cohort, ops health, idle opportunity cost) and improve it. Rules
+# encoded in hygiene_db.py: telemetry NEVER imperils execution (writers fail-safe, call sites
+# guard on RUN_ID); decision-time snapshots are the source of truth (history APIs are capped/
+# coarsened/pinned — see skill §3/§5); stale status='running' rows detect crashed ticks.
+try:
+    _hdb_spec = importlib.util.spec_from_file_location("hdb", os.path.join(HERE, "hygiene_db.py"))
+    HDB = importlib.util.module_from_spec(_hdb_spec)
+    _hdb_spec.loader.exec_module(HDB)
+    DB_CONN = HDB.connect()
+    if DB_CONN:
+        RUN_ID = HDB.run_begin(DB_CONN, started_at=NOW.strftime("%Y-%m-%dT%H:%M:%SZ"), phase=PHASE,
+                               dry_run=DRY, argv=sys.argv[1:],
+                               guards={"PHASE": PHASE, "HYST": HYST, "STEP": STEP,
+                                       "RESIZE_COOLDOWN_S": RESIZE_COOLDOWN_S, "MAX_RESIZES": MAX_RESIZES,
+                                       "BETA_CAP": BETA_CAP, "CUSHION": CUSHION, "RELAX_RESERVE": RELAX_RESERVE,
+                                       "MIN_CLIP": MIN_CLIP, "VEL_NORMAL": VEL_NORMAL, "VEL_RELAXED": VEL_RELAXED,
+                                       "CRYPTO_MARKET_CAP": CRYPTO_MARKET_CAP, "NEAR_MISS_CAP": NEAR_MISS_CAP})
+except Exception as _dbe:
+    HDB = None; DB_CONN = None; RUN_ID = None
+    try:
+        note(f"[db] bootstrap failed — telemetry off this run: {str(_dbe)[:90]}")
+    except Exception:
+        pass
+mark("bootstrap_done")
 
 # ---------------------------------------------------------------- 1. cancel test
 oo = c.get_open_orders()
@@ -433,6 +510,25 @@ for o in oo:
     flow = 0
     if isinstance(rows, list):
         flow = sum(1 for t in rows if t.get("side") == "SELL" and float(t.get("price") or 0) <= px + 0.002)
+    # hygiene_runs.db: record EVERY evaluated order as a decision-time snapshot (the source of
+    # truth — price history can't reconstruct it later). Score fields stay NULL here; §3b enriches
+    # surviving rows, cancel/resize actions update them afterwards. Disclosure: dark-book orders
+    # (no bids) were skipped above BEFORE this point and are invisible here — they are not
+    # tradeable quotes anyway (skill §4: one-sided books fail closed).
+    if RUN_ID and HDB:
+        try:
+            _ba_c = min((float(x["price"]) for x in b.get("asks", []) or []), default=None)
+            TOK_EVAL_ROW[tok] = HDB.add_order_eval(DB_CONN, RUN_ID, {
+                "captured_at": NOW.strftime("%Y-%m-%dT%H:%M:%SZ"), "tok": tok, "condition_id": cid,
+                "market_slug": str(d.get("slug") or "") or None,
+                "question": str(d.get("question") or label)[:90], "side": side, "px": px,
+                "rem_shares": round(rem, 1), "remaining_cost_usdc": round(rem * px, 2),
+                "best_bid": bb, "best_ask": _ba_c, "gap_cents": round((bb - px) * 100, 1),
+                "flow_20": flow, "hours_to_res": round(hrs, 1) if hrs is not None else None,
+                "book_dark": 0, "venue_min_size": float(d.get("orderMinSize") or 5),
+                "action": "sell_scan_only" if side == "SELL" else None})
+        except Exception as _dbe2:
+            note(f"[db] order-eval record failed ({tok[:12]}): {str(_dbe2)[:60]}")
     if side == "SELL":
         note(f"[order-sell] {label[:40]:40s} px {px} bid {bb} flow {flow}/20 hrs {hrs if hrs is not None else '?'} (wallet-owned, scan-only)")
         continue
@@ -442,6 +538,8 @@ for o in oo:
         # deliberately parked panic bid. Owner ruling: exempt. Panic fills generate flow,
         # which independently protects live wick orders from this test anyway.
         note(f"[wick-exempt] {label[:44]:44s} px {px} bid {bb} gap {(bb - px) * 100:.1f}c — sleeve-parked bid, exempt from cancel test (owner ruling 2026-12-26)")
+        if RUN_ID and HDB and tok in TOK_EVAL_ROW:
+            HDB.update_order_eval(DB_CONN, TOK_EVAL_ROW[tok], {"action": "wick_exempt"})
         continue
     gap = bb - px
     converged = bb >= 0.99
@@ -451,16 +549,24 @@ for o in oo:
         note(f"  -> CANCEL TEST TRIGGERED (gap>=2c, no flow, {'short' if short else 'converged'})")
         cancels.append((o["id"], tok, label, rem * px))
 if cancels and not DRY:
+    CTR["cancel_batches"] += 1
     c.cancel_orders([x[0] for x in cancels]); time.sleep(2)
     rp.telegram("🧹 Order-hygiene cron: cancelled " + "; ".join(f"{l[:34]} (${v:.2f})" for _, _, l, v in cancels)
                 + f" — fill probability too low (gap>=2c, zero flow, short/converged). Redeploying the pool. {cash_line()}")
 elif cancels:
     note(f"[dry-run] would cancel {len(cancels)} order(s): " + "; ".join(l[:34] for _, _, l, _ in cancels))
+if cancels and RUN_ID and HDB:   # hygiene_runs.db: close the loop on every cancelled/would-cancel row
+    for _cx, _ctok, _clab, _cval in cancels:
+        if _ctok in TOK_EVAL_ROW:
+            HDB.update_order_eval(DB_CONN, TOK_EVAL_ROW[_ctok], {
+                "action": "would_cancel_dry_run" if DRY else "cancelled_by_cancel_test",
+                "action_detail": f"${_cval:,.2f} released"})
 # rebuild tracked to resting-only
 if not DRY:
     rest = {str(o.get("asset_id")) for o in c.get_open_orders()}
     tracked = {k: v for k, v in tracked.items() if k in rest}
     json.dump(tracked, open(TRACKED, "w"), indent=1)
+mark("cancel_phase_done")
 
 # ---------------------------------------------------------------- 2. cash state
 raw = int(c.get_balance_allowance(BalanceAllowanceParams(asset_type=AssetType.COLLATERAL))["balance"]) / 1e6
@@ -468,6 +574,7 @@ oo2 = c.get_open_orders()
 pin = sum((float(o["original_size"]) - float(o.get("size_matched") or 0)) * float(o["price"]) for o in oo2 if o.get("side") == "BUY")
 unpinned = raw - pin
 note(f"[cash] raw {raw:,.2f} pinned {pin:,.2f} unpinned {unpinned:,.2f}")
+mark("cash_done")
 
 # ---------------------------------------------------------------- 3. scenario tails + held markets
 pos = (jget("https://data-api.polymarket.com/v2/positions", {"user": "0x2213498A03fdff66450fBBD190c01834798868B5", "limit": 200}) or {}).get("data") or []
@@ -552,6 +659,7 @@ for _o in oo2:
 note(f"[tails] wallet-wide attribution: +${_attr_added:,.2f} across {len(oo2) - _attr_tracked_skip - _attr_unmapped} resting orders"
      f" (tracked-skipped {_attr_tracked_skip}, unmappable {_attr_unmapped})")
 note(f"[beta] crypto-beta overlay exposure ${beta_total:,.2f} vs cap ${BETA_CAP * total_val:,.2f}")
+mark("attribution_done")
 
 # ---------------------------------------------------------------- 3b. value-weighted scoring (resting orders)
 # Owner ruling 2026-12-28 (doctrine §12): score EVERY resting BUY order — wallet-wide like the
@@ -611,6 +719,13 @@ for o in oo2:
                         "omin": cm["omin"], "label": label, "q": cm["q"][:56], "bb": bb, "ba": ba, "bd": bd,
                         "hrs": hrs, "p": p, "df": df, "df_f": df_f, "df_b": df_b, "edge": edge, "score": sc,
                         "eligible": bool(sc is not None and cool_ok)}
+    if RUN_ID and HDB and tok in TOK_EVAL_ROW:   # enrich the cancel-test snapshot with the full decomposition
+        HDB.update_order_eval(DB_CONN, TOK_EVAL_ROW[tok], {
+            "p_fill": p, "top_factor": comps["top"], "flow_factor": comps["flow"], "time_factor": comps["time"],
+            "df_family": df_f, "df_beta": df_b, "df": df,
+            "edge_per_day": round(edge, 3) if edge is not None else None, "score": sc,
+            "eligible": 1 if (sc is not None and cool_ok) else 0, "cooldown_blocked": 0 if cool_ok else 1,
+            "tail_bucket": bucket, "crypto": 1 if cry else 0, "action": "none"})
     score_rows.append({"ts": NOW.strftime("%Y-%m-%dT%H:%M:%SZ"), "kind": "order", "tok": tok,
                        "q": cm["q"][:56], "px": px, "rem": round(rem, 1), "p": p,
                        "top": comps["top"], "flow": comps["flow"], "time": comps["time"],
@@ -625,10 +740,17 @@ if _wick_skipped:
     note(f"[scores] {_wick_skipped} wick-sleeve order(s) exempt from scoring/resizing (owner exemption)")
 note(f"[scores] {len(rest_scores)} resting order(s) scored; PHASE={PHASE}"
      + (" — SHADOW: scoring+logging only, no resize actions" if PHASE == "shadow" else ""))
+mark("scoring_done")
 
 # ---------------------------------------------------------------- 4. hunt
 def hunt(vel_floor, hrs_lo=12.0, hrs_hi=96.0):
     rows = []
+    _HUNT_REJECTS.clear()   # telemetry: fresh reject collection per hunt call (owner ruling 2026-12-28)
+
+    def _rej(d):            # soft memory cap; insert-time velocity ranking + cap live in hygiene_db.add_near_misses
+        if len(_HUNT_REJECTS) < 5000:
+            _HUNT_REJECTS.append(d)
+
     for off in range(0, 900, 100):
         pg = jget(f"{G}/markets", {"active": "true", "closed": "false", "limit": 100, "offset": off,
             "order": "volume24hr", "ascending": "false",
@@ -649,6 +771,8 @@ def hunt(vel_floor, hrs_lo=12.0, hrs_hi=96.0):
                 continue
             hrs = (end - NOW).total_seconds() / 3600
             if hrs < hrs_lo or hrs > hrs_hi:
+                _rej({"q": q[:56], "slug": m.get("slug"), "cond": str(m.get("conditionId") or ""),
+                      "hrs": round(hrs, 1), "dims": ["horizon_window"]})
                 continue
             vol = float(m.get("volume24hr") or 0)
             ql = q.lower()
@@ -661,19 +785,43 @@ def hunt(vel_floor, hrs_lo=12.0, hrs_hi=96.0):
                 bids = sorted(((float(x["price"]), float(x["size"])) for x in b.get("bids", []) or []), reverse=True)
                 asks = sorted(((float(x["price"]), float(x["size"])) for x in b.get("asks", []) or []))
                 if not bids or not asks:
+                    _rej({"q": q[:56], "slug": m.get("slug"), "out": out, "tok": tok,
+                          "cond": str(m.get("conditionId") or ""), "hrs": round(hrs, 1), "vol_24h": vol,
+                          "bb": bids[0][0] if bids else None, "dims": ["one_sided_book"]})
                     continue
                 bb, bd = bids[0]; ba = asks[0][0]
-                if not (horizon_floor(hrs) <= bb <= 0.98):   # S1/A1 horizon-aware floors (was flat 0.90; lineage: 2026-12-25 band floor, 2026-12-27 calibrated floors, doctrine §11)
+                _hf_h = horizon_floor(hrs)
+                if not (_hf_h <= bb <= 0.98):   # S1/A1 horizon-aware floors (was flat 0.90; lineage: 2026-12-25 band floor, 2026-12-27 calibrated floors, doctrine §11)
+                    _tot_r = (1 - bb) / bb * 100
+                    _rej({"q": q[:56], "slug": m.get("slug"), "out": out, "tok": tok,
+                          "cond": str(m.get("conditionId") or ""), "bb": bb, "bd": bd, "ba": ba,
+                          "spr": round(ba - bb, 4), "tot_pct": round(_tot_r, 2),
+                          "vel_per_day": round(_tot_r / (hrs / 24), 2) if hrs > 0 else None,
+                          "hrs": round(hrs, 1), "vol_24h": vol,
+                          "dims": ["band_floor" if bb < _hf_h else "band_ceiling"]})
                     continue
                 tot = (1 - bb) / bb * 100; vel = tot / (hrs / 24); spr = ba - bb
                 if vel < vel_floor:
+                    _rej({"q": q[:56], "slug": m.get("slug"), "out": out, "tok": tok,
+                          "cond": str(m.get("conditionId") or ""), "bb": bb, "bd": bd, "ba": ba,
+                          "spr": round(spr, 4), "tot_pct": round(tot, 2), "vel_per_day": round(vel, 2),
+                          "hrs": round(hrs, 1), "vol_24h": vol, "dims": ["vel_floor"]})
                     continue
                 # 2026-12-25 one-shot waiver run (owner ruling 'admit all three'): vol gate
                 # briefly 2.5k/1.5k admitted the XRP/SOL/Saičić legs; thresholds restored same day.
-                if not (1.5 <= tot <= 11.0 and bd >= (40 if crypto else 100) and spr <= 0.02 and vol >= (20000 if crypto else 3000)):
-                    # tot cap 5.0→11.0 raised in tandem with the 0.90 floor (owner 2026-12-25):
-                    # the return at the 0.90 entry IS ~11.1%; without the tandem raise the widened
-                    # floor would be a no-op (tot<=5 binds cost >= 0.952 regardless). §4 gate 2.
+                # tot cap 5.0→11.0 raised in tandem with the 0.90 floor (owner 2026-12-25):
+                # the return at the 0.90 entry IS ~11.1%; without the tandem raise the widened
+                # floor would be a no-op (tot<=5 binds cost >= 0.952 regardless). §4 gate 2.
+                _bdim = []
+                if not (1.5 <= tot <= 11.0): _bdim.append("tot_range")
+                if not (bd >= (40 if crypto else 100)): _bdim.append("depth")
+                if not (spr <= 0.02): _bdim.append("spread")
+                if not (vol >= (20000 if crypto else 3000)): _bdim.append("vol24h")
+                if _bdim:
+                    _rej({"q": q[:56], "slug": m.get("slug"), "out": out, "tok": tok,
+                          "cond": str(m.get("conditionId") or ""), "bb": bb, "bd": bd, "ba": ba,
+                          "spr": round(spr, 4), "tot_pct": round(tot, 2), "vel_per_day": round(vel, 2),
+                          "hrs": round(hrs, 1), "vol_24h": vol, "dims": _bdim})
                     continue
                 rows.append(dict(q=q[:56], slug=m.get("slug"), out=out, tok=tok, bb=bb, bd=bd,
                                  tot=round(tot, 2), hrs=round(hrs, 1), vel=round(vel, 2), tail=tail_fam(q, out),
@@ -712,10 +860,12 @@ def deploy(rows, budget, tag):
             _ccap = CRYPTO_MARKET_CAP * total_val
             if _ccap - _spent < MIN_CLIP:
                 note(f"[skip {tag}] {r['q'][:44]} — crypto 5% market cap (spent ${_spent:,.0f} of ${_ccap:,.0f} cap)")
+                _cand_outcome(tag, r, "cap_room_crypto5pct")
                 continue
             room = min(room, _ccap - _spent)
         if room < MIN_CLIP:
             note(f"[skip {tag}] {r['q'][:44]} — tail cap ({t} at {tail_cost.get(t,0.0):.0f}, room {room:.0f})")
+            _cand_outcome(tag, r, "cap_room_tail")
             continue
         clip = min(clip, room)  # shrink clip to fit under the scenario cap rather than skipping
         # R2 re-verification at place time
@@ -723,6 +873,7 @@ def deploy(rows, budget, tag):
         bids = sorted(((float(x["price"]), float(x["size"])) for x in b.get("bids", []) or []), reverse=True)
         asks = sorted(((float(x["price"]), float(x["size"])) for x in b.get("asks", []) or []))
         if not bids or not asks:
+            _cand_outcome(tag, r, "r2_one_sided_book")
             continue
         bb, bd = bids[0]; ba = asks[0][0]
         tot = (1 - bb) / bb * 100; spr = ba - bb
@@ -744,9 +895,11 @@ def deploy(rows, budget, tag):
         if not (vel >= (VEL_NORMAL if tag == "normal" else VEL_RELAXED)): _fails.append(f"vel={vel:.2f}<floor")
         if _fails:
             note(f"[skip {tag}] {r['q'][:44]} — R2 degraded: " + ", ".join(_fails))
+            _cand_outcome(tag, r, "r2_degraded:" + ",".join(_fails)[:160])
             continue
         if any(str(o.get("asset_id")) == str(r["tok"]) for o in c.get_open_orders()):
             note(f"[skip {tag}] {r['q'][:44]} — already resting")
+            _cand_outcome(tag, r, "already_resting")
             continue
         # owner 2026-12-25: fat-tail zone (0.90–0.95) half-size phase-in — nominal $100
         # vs core $200 until ~10 resolved legs in the zone graduate it (§5.1/§10).
@@ -757,11 +910,14 @@ def deploy(rows, budget, tag):
         shares = round(clip / bb, 1)
         if shares <= 0:   # AUDIT 2026-12-27 guard: MIN_CLIP=$0 era — never place a zero-size clip
             note(f"[skip {tag}] {r['q'][:44]} — zero-size clip (${clip:.4f})")
+            _cand_outcome(tag, r, "zero_size_clip")
             continue
         if DRY:
             note(f"[dry-run {tag}] would place {r['q'][:48]} {shares} sh @ {bb} (${clip:.2f}, {vel:.2f}%/d)")
             placed.append((r["q"], shares, bb, vel, clip)); budget -= clip
+            _cand_outcome(tag, r, "dry_would_place", {"shares": shares, "px": bb, "clip_usd": round(clip, 2)})
             continue
+        CTR["place_attempts"] += 1
         oid = rp.place(c, r["tok"], "BUY", bb, shares)
         if oid:
             t2 = json.load(open(TRACKED))
@@ -780,6 +936,9 @@ def deploy(rows, budget, tag):
             except Exception as _ve:
                 _verdict = f"VERIFY-ERROR ({str(_ve)[:40]})"
             note(f"[{tag}] CONFIRM oid={str(oid)[:18]}... -> {_verdict}")
+            PLACED_USD[0] += clip
+            _cand_outcome(tag, r, "placed", {"oid": str(oid)[:24], "shares": shares, "px": bb,
+                                             "clip_usd": round(clip, 2), "verdict": _verdict.split(" ")[0]})
             # C2 (S1 program): entry-cell attribution row for realized %/day-per-cell reporting
             try:
                 with open(ENTRY_CELLS, "a") as ef:
@@ -791,6 +950,10 @@ def deploy(rows, budget, tag):
                 pass
             placed.append((r["q"], shares, bb, vel, clip))
             budget -= clip
+        else:
+            CTR["place_failures"] += 1
+            _cand_outcome(tag, r, "place_failed_no_oid")
+            note(f"[skip {tag}] {r['q'][:44]} — venue returned no order id (rp.place printed the error)")
         time.sleep(0.5)
     return placed
 
@@ -817,6 +980,10 @@ def score_candidates(rows, tag):
         df = min(df_f, df_b)
         r["p"], r["df"], r["df_f"], r["df_b"] = p, df, df_f, df_b
         r["score"] = score_of(p, df, r["vel"])
+        _cr = CAND_ROWS.get((tag, tok))
+        if _cr and RUN_ID and HDB:   # hygiene_runs.db enrichment
+            HDB.update_candidate_eval(DB_CONN, _cr, {"p_fill": p, "df_family": df_f, "df_beta": df_b,
+                                                     "df": df, "score": r["score"]})
         score_rows.append({"ts": NOW.strftime("%Y-%m-%dT%H:%M:%SZ"), "kind": "candidate", "tier": tag,
                            "tok": tok, "q": r["q"], "px": bb, "p": p, "top": comps["top"],
                            "flow": comps["flow"], "time": comps["time"], "df_family": df_f,
@@ -844,6 +1011,11 @@ def execute_resize(tok, new_rem, action, cand_q=""):
         c.cancel_orders([v["oid"]])
     except Exception as e:
         note(f"[resize-FAIL] cancel errored tok {tok[:16]} ({v['label'][:30]}): {str(e)[:70]}")
+        if RUN_ID and HDB:
+            HDB.add_resize(DB_CONN, RUN_ID, {"ts": NOW.strftime("%Y-%m-%dT%H:%M:%SZ"), "tok": tok,
+                                             "label": v["label"], "action": action, "old_rem": old_rem,
+                                             "px": v["px"], "released_usdc": 0.0, "cand_q": cand_q[:56],
+                                             "verdict": "CANCEL-ERROR"})
         return False, 0.0
     time.sleep(1.0)
     oid2 = rp.place(c, tok, "BUY", v["px"], new_rem)
@@ -863,6 +1035,17 @@ def execute_resize(tok, new_rem, action, cand_q=""):
                                "tok": tok, "label": v["label"], "px": v["px"], "old_rem": old_rem,
                                "new_rem": new_rem, "released": round(released, 2), "cand": cand_q[:56],
                                "verdict": "REPOSTED"})
+        if RUN_ID and HDB:
+            HDB.add_resize(DB_CONN, RUN_ID, {"ts": NOW.strftime("%Y-%m-%dT%H:%M:%SZ"), "tok": tok,
+                                             "label": v["label"], "action": action, "old_rem": old_rem,
+                                             "new_rem": new_rem, "px": v["px"],
+                                             "released_usdc": round(released, 2), "cand_q": cand_q[:56],
+                                             "verdict": "REPOSTED"})
+            if tok in TOK_EVAL_ROW:
+                HDB.update_order_eval(DB_CONN, TOK_EVAL_ROW[tok], {
+                    "action": "shrunk" if action == "shrink" else "scaled",
+                    "rem_shares": new_rem, "remaining_cost_usdc": round(new_cost, 2),
+                    "action_detail": (f"fed '{cand_q[:30]}'" if cand_q else "")})
         return True, released
     note(f"[resize-FAIL] {v['label'][:38]} CANCELLED but repost FAILED (crossing/rejected/stale) — "
          f"order gone, ${released:,.2f} released to cash; reconcile via next tick's venue scan")
@@ -880,6 +1063,14 @@ def execute_resize(tok, new_rem, action, cand_q=""):
                            "tok": tok, "label": v["label"], "px": v["px"], "old_rem": old_rem,
                            "new_rem": new_rem, "released": round(old_cost, 2), "cand": cand_q[:56],
                            "verdict": "GONE-REPOST-FAILED"})
+    if RUN_ID and HDB:
+        HDB.add_resize(DB_CONN, RUN_ID, {"ts": NOW.strftime("%Y-%m-%dT%H:%M:%SZ"), "tok": tok,
+                                         "label": v["label"], "action": action, "old_rem": old_rem,
+                                         "px": v["px"], "released_usdc": round(old_cost, 2),
+                                         "cand_q": cand_q[:56], "verdict": "GONE-REPOST-FAILED"})
+        if tok in TOK_EVAL_ROW:
+            HDB.update_order_eval(DB_CONN, TOK_EVAL_ROW[tok],
+                                  {"action": "gone_repost_failed", "rem_shares": 0.0, "remaining_cost_usdc": 0.0})
     return True, old_cost                     # money IS free despite the failed post — disclose, don't hide
 
 
@@ -913,10 +1104,22 @@ def divest_to_feed(rows):
             if step_sh < 0.1 or tgt < v["omin"]:
                 v["eligible"] = False     # cannot shrink validly — leave untouched (fail-safe to status quo)
                 note(f"[resize-skip] {v['label'][:38]} — {STEP:.0%} step would breach venue min_order_size ({v['omin']} sh)")
+                if RUN_ID and HDB:
+                    HDB.add_resize(DB_CONN, RUN_ID, {"ts": NOW.strftime("%Y-%m-%dT%H:%M:%SZ"), "tok": src_tok,
+                                                     "label": v["label"], "action": "skip_min_size",
+                                                     "old_rem": v["rem"], "px": v["px"], "released_usdc": 0.0,
+                                                     "cand_q": cand["q"][:56], "verdict": "SKIPPED-LEFT-UNTOUCHED",
+                                                     "detail": f"step target {tgt} < venue min {v['omin']} sh"})
                 continue
             if v.get("ba") is not None and v["px"] >= v["ba"]:
                 v["eligible"] = False     # crossed book — a repost would cross; defer to next tick
                 note(f"[resize-skip] {v['label'][:38]} — px at/above ask; repost deferred (would cross)")
+                if RUN_ID and HDB:
+                    HDB.add_resize(DB_CONN, RUN_ID, {"ts": NOW.strftime("%Y-%m-%dT%H:%M:%SZ"), "tok": src_tok,
+                                                     "label": v["label"], "action": "skip_crossed_book",
+                                                     "old_rem": v["rem"], "px": v["px"], "released_usdc": 0.0,
+                                                     "cand_q": cand["q"][:56], "verdict": "SKIPPED-DEFERRED",
+                                                     "detail": f"px {v['px']} >= ask {v.get('ba')}"})
                 continue
             if DRY:
                 sim = step_sh * v["px"]
@@ -927,6 +1130,11 @@ def divest_to_feed(rows):
                                        "tok": src_tok, "label": v["label"], "px": v["px"], "old_rem": v["rem"],
                                        "new_rem": tgt, "released": round(sim, 2), "cand": cand["q"][:56],
                                        "verdict": "DRY-RUN-SIMULATED"})
+                if RUN_ID and HDB:
+                    HDB.add_resize(DB_CONN, RUN_ID, {"ts": NOW.strftime("%Y-%m-%dT%H:%M:%SZ"), "tok": src_tok,
+                                                     "label": v["label"], "action": "shrink", "old_rem": v["rem"],
+                                                     "new_rem": tgt, "px": v["px"], "released_usdc": round(sim, 2),
+                                                     "cand_q": cand["q"][:56], "verdict": "DRY-RUN-SIMULATED"})
                 note(f"[dry-run] would shrink {v['label'][:34]} {v['rem']:.1f}->{tgt:.1f} sh (${sim:,.2f}) "
                      f"feeding '{cand['q'][:30]}' (cand {cs:.3f} vs src {src_score:.3f})")
                 continue
@@ -942,12 +1150,50 @@ def divest_to_feed(rows):
                 note(f"[resize-skip] {v['label'][:38]} — cancel errored; untouched")
     return freed_total
 
+def _persist_candidates(rows, tag):
+    """hygiene_runs.db: persist passed-gate candidates (rowids enable score/outcome enrichment)
+    + the bounded near-miss sample (owner ruling 2026-12-28: velocity-ranked, cap per tier/run).
+    Fail-safe: any DB error discloses in-log; the money path never gates on telemetry."""
+    mark(f"hunt_{tag}_done")
+    if not (RUN_ID and HDB):
+        return
+    try:
+        _ts = NOW.strftime("%Y-%m-%dT%H:%M:%SZ")
+        for r in rows:
+            _rc = HDB.add_candidate_eval(DB_CONN, RUN_ID, {
+                "tier": tag, "captured_at": _ts, "status": "passed_gates",
+                "question": r["q"], "market_slug": r.get("slug"), "tok": str(r["tok"]),
+                "outcome": r.get("out"), "condition_id": r.get("cond"), "best_bid": r.get("bb"),
+                "depth_at_bid": r.get("bd"), "tot_pct": r.get("tot"), "vel_per_day": r.get("vel"),
+                "hours_to_res": r.get("hrs")})
+            if _rc:
+                CAND_ROWS[(tag, str(r["tok"]))] = _rc
+        HDB.add_near_misses(DB_CONN, RUN_ID, tag, list(_HUNT_REJECTS), NEAR_MISS_CAP, captured_at=_ts)
+        _HUNT_REJECTS.clear()
+    except Exception as _de:
+        note(f"[db] candidate persist failed ({tag}): {str(_de)[:70]}")
+
+
+def _cand_outcome(tag, r, outcome, placement=None):
+    """Record one candidate's deploy-path outcome (named dimension, house style) into its
+    candidate_evaluations row. placement dict rides as JSON for placed/dry_would_place rows."""
+    _cr = CAND_ROWS.get((tag, str(r["tok"])))
+    if _cr and RUN_ID and HDB:
+        try:
+            fields = {"deploy_outcome": str(outcome)[:200]}
+            if placement:
+                fields["placement_json"] = json.dumps(placement, ensure_ascii=False, sort_keys=True)
+            HDB.update_candidate_eval(DB_CONN, _cr, fields)
+        except Exception as _de:
+            note(f"[db] candidate outcome failed ({tag}/{str(r['tok'])[:10]}): {str(_de)[:60]}")
+
 budget_normal = unpinned - CUSHION
 placed_normal = []
 if budget_normal >= MIN_CLIP:
     rows = hunt(VEL_NORMAL)
     n_normal_cands = len(rows)
     note(f"[hunt normal] {len(rows)} candidates >= {VEL_NORMAL}%/d")
+    _persist_candidates(rows, "normal")       # owner ruling 2026-12-28: hygiene_runs.db (+ near-miss sample)
     score_candidates(rows, "normal")          # owner ruling 2026-12-28: ordinal scores on candidates
     if PHASE in ("divest", "full"):
         freed_n = divest_to_feed(rows)
@@ -960,6 +1206,7 @@ if budget_normal >= MIN_CLIP:
             budget_normal = unpinned - CUSHION
             note(f"[rebalance normal] freed ${freed_n:,.2f} via resizes -> budget_normal ${budget_normal:,.2f}")
     placed_normal = deploy(rows, budget_normal, "normal")
+    mark("deploy_normal_done")
     # refresh held-set from the live book so the relaxed hunt can't re-target a market
     # the normal tier just placed this run (owner-run 2026-12-21: silent-skip bug)
     held_slugs = set()
@@ -986,6 +1233,7 @@ if unpinned2 > RELAX_RESERVE and budget >= MIN_CLIP:
     rows = hunt(VEL_RELAXED, 72.0, 96.0)   # owner ruling 2026-12-26: relaxed tier targets the 72-96h horizon (slow legs for idle capital); normal tier keeps 12-96h
     n_relaxed_cands = len(rows)
     note(f"[hunt relaxed] {len(rows)} candidates >= {VEL_RELAXED}%/d (free {unpinned2:,.2f} > {RELAX_RESERVE})")
+    _persist_candidates(rows, "relaxed")      # owner ruling 2026-12-28: hygiene_runs.db (+ near-miss sample)
     score_candidates(rows, "relaxed")      # owner ruling 2026-12-28
     if PHASE in ("divest", "full"):
         freed_r = divest_to_feed(rows)
@@ -998,6 +1246,7 @@ if unpinned2 > RELAX_RESERVE and budget >= MIN_CLIP:
             budget = (unpinned2 - RELAX_RESERVE) if unpinned2 > RELAX_RESERVE else 0.0
             note(f"[rebalance relaxed] freed ${freed_r:,.2f} via resizes -> budget ${budget:,.2f}")
     placed2 = deploy(rows, budget, "relaxed")
+    mark("deploy_relaxed_done")
     if placed2 and not DRY:
         rp.telegram(f"🟡 Order-hygiene cron DEPLOY (RELAXED tier >={VEL_RELAXED}%/day, excess above ${RELAX_RESERVE:.0f}): " +
                     "; ".join(f"{q[:34]} {s} sh @ {p} ({v:.2f}%/d)" for q, s, p, v, _ in placed2) + f". Maker post-only. {cash_line()}")
@@ -1050,10 +1299,12 @@ if PHASE == "full" and not DRY:
             elif not ok:
                 note(f"[resize-skip] {v['label'][:38]} — cancel errored; untouched")
 
+mark("scale_phase_done")
 if resize_actions and not DRY:
     rp.telegram("🔄 Value-weighted rebalance (PHASE=" + PHASE + "): " + " | ".join(resize_actions[:MAX_RESIZES])
                 + f". Guards: hysteresis {HYST}x, step <= {STEP:.0%}/run, cooldown {RESIZE_COOLDOWN_S // 3600}h/order,"
                   f" max {MAX_RESIZES}/run. {cash_line()}")
+    mark("tg_batch_done")
 n_placed = len(placed_normal) + (len(placed2) if "placed2" in dir() else 0)
 # owner ruling 2026-12-26 (noise reduction): idle notices throttled — the first idle after
 # activity always notifies; consecutive idles at most 1 per 12h. State in hygiene_state.json.
@@ -1069,9 +1320,23 @@ if not DRY and n_placed == 0 and not cancels and resizes_run[0] == 0 and (budget
                     f"(normal hunt {globals().get('n_normal_cands', 0)} cands, relaxed {globals().get('n_relaxed_cands', 0)} cands — "
                     f"gates/tail-caps/R2 blocked). Parked; idle is a position (R11). {cash_line()}")
         st["last_idle_notice"] = _now
+        if RUN_ID and HDB:   # hygiene_runs.db: the opportunity-cost ledger (doctrine §12 query catalog #7)
+            HDB.add_idle_event(DB_CONN, RUN_ID, {
+                "unpinned_usdc": round(unpinned2, 2), "reserve_usdc": RELAX_RESERVE,
+                "excess_usdc": round(max(0.0, unpinned2 - RELAX_RESERVE), 2),
+                "n_cand_normal": globals().get('n_normal_cands', 0),
+                "n_cand_relaxed": globals().get('n_relaxed_cands', 0),
+                "notice_sent": 1, "throttle_suppressed": 0})
     else:
         note(f"[idle — telegram suppressed: last notice {_now - _last_idle:.0f}s ago; "
              f"next eligible in {12 * 3600 - (_now - _last_idle):.0f}s]")
+        if RUN_ID and HDB:
+            HDB.add_idle_event(DB_CONN, RUN_ID, {
+                "unpinned_usdc": round(unpinned2, 2), "reserve_usdc": RELAX_RESERVE,
+                "excess_usdc": round(max(0.0, unpinned2 - RELAX_RESERVE), 2),
+                "n_cand_normal": globals().get('n_normal_cands', 0),
+                "n_cand_relaxed": globals().get('n_relaxed_cands', 0),
+                "notice_sent": 0, "throttle_suppressed": 1})
 if not DRY:
     save_state(st)
 
@@ -1089,4 +1354,54 @@ if not DRY and (score_rows or resize_journal):
         note(f"[scores] wrote {len(score_rows)} score row(s) + {len(resize_journal)} resize row(s) -> out/order_scores.jsonl")
     except Exception as _se:
         note(f"[scores] JOURNAL WRITE FAILED: {str(_se)[:80]}")
+
+# ---- hygiene_runs.db run persistence (owner ruling 2026-12-28 ~22:5xZ; doctrine §12) ----
+# Dry runs persist too, flagged dry_run=1 (analysts filter). Fail-safe: on ANY error the run row
+# stays OPEN ('running') — which doubles as the forensic marker for this exact tick.
+mark("persist_start")
+if RUN_ID and HDB:
+    try:
+        _n_notes = HDB.add_notes(DB_CONN, RUN_ID, list(zip(NOTE_TS, log)))
+        try:   # fresh end-state cash; fallback to last-known locals on any venue hiccup
+            _raw_f = int(c.get_balance_allowance(BalanceAllowanceParams(asset_type=AssetType.COLLATERAL))["balance"]) / 1e6
+            _oo_f = c.get_open_orders()
+            _pin_f = sum((float(o["original_size"]) - float(o.get("size_matched") or 0)) * float(o["price"])
+                         for o in _oo_f if o.get("side") == "BUY")
+        except Exception:
+            _raw_f, _pin_f = raw, pin2
+        _state = {"cal_alert_active": bool(CAL_ALERT_ACTIVE), "cal_tighten": CAL_TIGHTEN,
+                  "beta_total_usd": round(beta_total, 2), "total_val_usd": round(total_val, 2),
+                  "wick_exempt_orders": _wick_skipped, "phase": PHASE, "dry_run": bool(DRY),
+                  "cell_edges_bands": sorted(CELL_EDGES.keys()) if CELL_EDGES else []}
+        _q = lambda sql: int(DB_CONN.execute(sql, (RUN_ID,)).fetchone()[0])
+        _no_evals = _q("SELECT COUNT(*) FROM order_evaluations WHERE run_id=?")
+        _no_cands = _q("SELECT COUNT(*) FROM candidate_evaluations WHERE run_id=?")
+        HDB.run_finish(DB_CONN, RUN_ID,
+                       status="dry_ok" if DRY else "ok",
+                       cash_raw_usdc=round(_raw_f, 2), cash_pinned_usdc=round(_pin_f, 2),
+                       cash_unpinned_usdc=round(_raw_f - _pin_f, 2),
+                       n_orders_scored=_q("SELECT COUNT(*) FROM order_evaluations WHERE run_id=? AND p_fill IS NOT NULL"),
+                       n_cand_normal=_q("SELECT COUNT(*) FROM candidate_evaluations WHERE run_id=? AND tier='normal' AND status='passed_gates'"),
+                       n_cand_relaxed=_q("SELECT COUNT(*) FROM candidate_evaluations WHERE run_id=? AND tier='relaxed' AND status='passed_gates'"),
+                       n_placed=_q("SELECT COUNT(*) FROM candidate_evaluations WHERE run_id=? AND deploy_outcome LIKE 'placed%'"),
+                       n_cancelled=_q("SELECT COUNT(*) FROM order_evaluations WHERE run_id=? AND action='cancelled_by_cancel_test'"),
+                       n_resize_shrink=sum(1 for z in resize_journal if z.get("action") == "shrink" and z.get("verdict") != "DRY-RUN-SIMULATED"),
+                       n_resize_scale=sum(1 for z in resize_journal if z.get("action") == "scale" and z.get("verdict") != "DRY-RUN-SIMULATED"),
+                       n_resize_skip=sum(1 for z in resize_journal if str(z.get("action", "")).startswith("skip")),
+                       freed_usdc=round(sum(z.get("released", 0) for z in resize_journal
+                                            if z.get("verdict") != "DRY-RUN-SIMULATED" and z.get("released", 0) > 0), 2),
+                       deployed_usdc=round(PLACED_USD[0], 2), n_notes=_n_notes,
+                       state_json=json.dumps(_state, ensure_ascii=False, sort_keys=True),
+                       api_json=json.dumps(CTR, sort_keys=True),
+                       timing_json=json.dumps(MARKS, sort_keys=True))
+        try:
+            DB_CONN.close()
+        except Exception:
+            pass
+        note(f"[db] run #{RUN_ID} persisted ({'dry-run flagged, ' if DRY else ''}{_no_evals} order evals, "
+             f"{_no_cands} candidate rows, {_n_notes} notes)")
+    except Exception as _de:
+        note(f"[db] persist failed — run row stays open ('running') for forensics: {str(_de)[:90]}")
+else:
+    mark("persist_skipped_nodb")
 note(f"[done] {'DRY-RUN ' if DRY else ''}{NOW.strftime('%Y-%m-%d %H:%M UTC')}")
