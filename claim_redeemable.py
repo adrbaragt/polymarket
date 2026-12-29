@@ -158,10 +158,18 @@ def main():
         conds.setdefault(c, {"val": 0.0, "q": [], "slug": p.get("event_slug"),
                              "neg": False})
         conds[c]["val"] += float(p.get("current_size") or 0)
+        # WIN-STATE AWARENESS (landed 2026-12-29 per owner ruling "Land both"): share-count × $1
+        # face-value labels were misread as payment-proof while the venue marked the inventory
+        # worthless — losers show redeemable=True paying exactly $0 (Dec-13 precedent ×11 AND the
+        # Cuba-strike incident of Dec-28/29, doctrine §10 restoration entry on record).
+        # current_value carries the venue's own mark; surface it beside every dollar label.
+        conds[c]["usd"] += float(p.get("current_value") or 0)
         conds[c]["q"].append((p.get("title") or "")[:44])
         conds[c]["neg"] = conds[c]["neg"] or bool(p.get("negative_risk"))
     total = sum(v["val"] for v in conds.values())
-    print(f"redeemable: {len(conds)} conditions, ${total:,.2f} potential payout")
+    total_usd = sum(v.get("usd", 0.0) for v in conds.values())
+    print(f"redeemable: {len(conds)} conditions, {total:,.0f} sh "
+          f"(nominal ${total:,.2f} @ $1/sh · venue-marked ${total_usd:,.2f})")
     if not conds:
         return
     # winners carry current_value > 0; resolved LOSERS also show redeemable=True but
@@ -176,7 +184,11 @@ def main():
         if args.with_approval:
             calls.append({"target": CTF, "data": approval_calldata(adapter)})
         calls.append({"target": adapter, "data": redeem_ctf_calldata(cid)})
-        print(f"\n[{i+1}/{len(conds)}] {info['q'][0]} | ${info['val']:.2f} | "
+        _mark = info.get("usd", 0.0)
+        _warn = ("  ⚠ venue marks this set $0 — loser inventory pays NOTHING"
+                 if abs(_mark) < 0.005 else "")
+        print(f"\n[{i+1}/{len(conds)}] {info['q'][0]} | {info['val']:.0f} sh nominal "
+              f"${info['val']:.2f} · marked ${_mark:.2f}{_warn} | "
               f"adapter={'NEG-RISK' if info['neg'] else 'CTF'}")
         if args.dry_run:
             print(f"   built {len(calls)} call(s), calldata lens "

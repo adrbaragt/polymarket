@@ -182,9 +182,13 @@ publication.
 > proposed process wording extended to payment-side verification. *(Owner approval gates landing
 > this text into §10 proper.)*
 
-Companion tooling fix offered (not implemented under today's read-only mandate): make
-`claim_redeemable.py`'s dollar-label estimator consult venue outcome/win state BEFORE printing
-"$X potential payout", preventing recurrence of precisely this confusion at source.
+**Status update (same cycle, ~08:2x Z):** owner ruled **"Land both"**. Both landed —
+(a) restoration entry pasted verbatim into doctrine §10 immediately beneath the superseded
+correction (history preserved per house style); (b) `claim_redeemable.py` estimator patched with
+win-state awareness: every dollar label now prints share-count × nominal face ALONGSIDE the
+venue's own mark (`current_value`) plus an explicit ⚠ warning when a redeemable set is marked $0
+(loser inventory pays nothing) — closing the exact confusion channel that produced this incident
+at source. Compile-gated and dry-run tested before commit.
 
 ---
 _Reproducibility: endpoints used — data-api `/v2/activity?user=&limit=100&cursor=` (paginate to
