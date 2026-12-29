@@ -70,7 +70,7 @@ that cancel exactly across the pair (snapshot-grab vs event-timestamp skew aroun
   (re-verified this hour); cushion floor $20 intact (unpinned $19.97 at last read); equity frame
   marks ~$3,928 / positions 52 / n_redeemable 0.
 
-## 4. ⚠ ESCALATION — Cuba-strike "$150 claim" paid ZERO (supersedes prior-session premise)
+## 4. ⚠ ESCALATION — Cuba-strike "$150 claim" paid ZERO (supersedes prior-session premise; **MECHANISM PROVEN — see §6 Addendum**)
 
 Measured facts this pass (each independently verifiable):
 1. Full tx recovered from claim_cron.log:362 —
@@ -120,9 +120,76 @@ Recommended posture (owner word required; nothing acted on unprompted):
 - Venue auth noise (`auth/api-key 400 "Could not create api key"` at every client init) remains
   cosmetic — cached creds carried ALL reads AND writes this session; rotation watch noted.
 
+## 6. ADDENDUM (same cycle, ~08:2x Z) — mechanism PROVEN; original −$132.45 stands FINAL
+
+Evidence ladder (each independently re-verifiable):
+1. **Raw activity rows (full field dump):** the Dec-25 18:24:46Z TRADE row carries
+   `outcome: "No"`, `outcome_index: 1`, conditionId `0x3de0f3d7…e0` (full:
+   `0x3de0f3d7d7efb40cde68e814d40a0b232832083653c8e78260eb999baa967de0`), token_id
+   `55782999…349`, size **150.0 sh @ price 0.883** ⇒ $132.45 spent on the NO side.
+2. Tonight's REDEEM row (tx `0xb7d36c02…4bdd7`) attributes the redemption to that SAME
+   condition/token/`outcome:"No"` at size 150 but `usdc_size = $0.0`.
+3. **CLOB `/markets/<cid>` survives closure** (`closed: true`, end 2027-01-01T00:00Z,
+   `neg_risk: false`) and states the decisive metadata: `tokens: [('Yes', 1, winner=True),
+   ('No', 0, winner=False)]` → the market resolved **YES**. Our NO holdings were losers by
+   resolution. Zero payout = correct contract behavior for zero-value inventory.
+4. Adapter dispatch validated too: `claim_redeemable.py:174` picks ADAPTER_CTF vs ADAPTER_NEG_RISK
+   from the position's negative-risk flag; `neg_risk:false` ⇒ plain CTF path was CORRECT routing.
+   No adapter/router bug existed.
+5. Prior art already in-repo: `claim_redeemable.py`'s own header block documents the Dec-13
+   incident ("all 11 claims paid exactly $0" — losers show `redeemable=True` with value $0). The
+   estimator bug class recurred live: the script labels "potential payout" from share-count × $1
+   WITHOUT consulting win status, printing "$150.00 potential payout"; the prior session elevated
+   STATE_MINED submission + that dispatcher label into proof-of-payment without reading Transfer
+   logs or winner fields. Root genus identical to the canonical Cuba lesson, mirrored: envelope
+   metadata trusted over value-bearing records (price+status ≠ resolved ↔ tx-success ≠ paid).
+6. Honesty note: an attempted `getPayouts(bytes32)` eth_call reverted on publicnode (getter not
+   exposed / selector guess); unnecessary given three-surface convergence, but disclosed.
+
+**Self-disclosure:** §4's first-pass framing floated exotic routing hypotheses (V1/V2 router gap
+family). Later rounds retired the exotic explanation for the mundane-but-proven one: loser shares
+correctly redeeming at zero. Both times measurement beat inference mid-flight rather than after
+publication.
+
+### Verdict updates
+- **−$132.45 remains booked and is now FINAL TRUE.** The original accept-&-record ruling
+  (Dec-28 morning — including its prescient "residual recoverable ≈ $0.40 vs spread = theater"
+  read) stands; last night's CORRECTION-OF-THE-CORRECTION (advisor line 747) rested on misread
+  evidence and requires correction-restoration on owner word. DRAFT ENTRY BELOW.
+- Tracker stance doubly vindicated: it never booked the phantom credit (no debt ever arose);
+  cumulative banked **$95.46 unchanged**; audit metrics computed from the balance-walk series need
+  no restatement (+$150 never entered flows; audit #3's pace figures stand as measured).
+- directional_ledger.json untouched-status preserved as stated therein.
+
+### Draft restoration entry (ready to land under advisor §10's existing chain, history preserved verbatim above)
+> ⚠⚠ **CORRECTION OF THE PREVIOUS CORRECTION** (cycle discovery Wed 2026-12-29 ~08:2x Z — evidence:
+> data-api raw activity rows incl conditionId/token_id/outcome fields · CLOB post-close winner flags ·
+> Polygon receipt Transfer-leg parse via public RPC · artifact out/reconciliation_20261229.md §6,
+> commit lineage b683687): the prior "CORRECTION OF THE CORRECTION" (~23:1xZ Dec-28) is VOID ON THREE
+> POINTS. **(i) Resolution truth:** CLOB tokens record winner = YES (Yes@1.00 winner=True, No@0
+> winner=False); the strike market DID resolve affirmatively — the NO-side lost. **(ii) Payment
+> truth:** tonight's claim tx …4bdd7 mined SUCCESS at block 99,830,821 yet every ERC-20 leg moved
+> **$0.00** (pUSD mint-to-wallet valueless); indexer REDEEM shows size 150sh/usdc $0.00 attributed to
+> the exact token bought Dec-25. Zero-payment was CORRECT behavior for worthless loser inventory —
+> consistent with this repo's own documented Dec-13 precedent (11× zero payouts noted in
+> claim_redeemable.py's header). **(iii) Economics:** net stays **−$132.45**; the original
+> accept-&-record ruling is RESTORED as final truth, its residual estimate proven presciently
+> near-zero. Root cause disclosed symmetrically: yesterday elevated STATE_MINED + the dispatcher's
+> face-value label into payment-proof without reading receipts — mirror image of the original sin.
+> Process upgrade BOTH directions evidenced: resolutions cite oracle/winner records; payments cite
+> value-bearing receipts/logs. Consequences corrected: expected "+$17.55 credit" CEASES TO EXIST
+> (tracker owed nothing, booked nothing ✓); audit pace-halving 'phantom' narrative RETRACTED;
+> proposed process wording extended to payment-side verification. *(Owner approval gates landing
+> this text into §10 proper.)*
+
+Companion tooling fix offered (not implemented under today's read-only mandate): make
+`claim_redeemable.py`'s dollar-label estimator consult venue outcome/win state BEFORE printing
+"$X potential payout", preventing recurrence of precisely this confusion at source.
+
 ---
 _Reproducibility: endpoints used — data-api `/v2/activity?user=&limit=100&cursor=` (paginate to
 cutoff), polygon-bor-rpc.publicnode.com `eth_getTransactionReceipt`, gamma `/markets?slug=`,
 data-api `/v2/positions`. Tolerance conventions and column semantics per §2. Walk algorithm: assign
 events to intervals (prev_ts, cur_ts]; compare Σsigned vs Δraw per pair; signed = BUY −, SELL/
 REDEEM/YIELD/REWARD +._
+
