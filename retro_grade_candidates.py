@@ -274,10 +274,11 @@ def main():
         import importlib.util
         spec = importlib.util.spec_from_file_location("rp", os.path.join(HERE, "rewards_pilot.py"))
         rp = importlib.util.module_from_spec(spec); spec.loader.exec_module(rp)
-        rp.telegram(f"🔬 Retro-grade CORRECTED rerun (supersedes earlier digest): {len(graded)} resolved candidate outcomes — {len(wins)}W/{len(losses)}L "
-                    f"({(len(wins)/len(graded)*100) if graded else 0:.0f}% where decidable) · dedup pairs {d_w}W/{d_l}L · side-unrecorded {len(unrec)} (telemetry gap flagged) · "
-                    f"open {len(opn)}, unknown {len(unk)}, unresolved {len(unr)}. Artifacts: out/retro_summary.md (+jsonl). Isolated from the telemetry DB by design.")
-        print("[tg] digest sent")
+        if "--no-tg" in sys.argv:
+            print("[tg] suppressed (--no-tg; quiet-cron mode — artifacts are the record)")
+        else:
+            rp.telegram(f"🔬 Retro-grade run: {len(graded)} resolved — {len(wins)}W/{len(losses)}L · dedup pairs {d_w}W/{d_l}L · side-unrecorded {len(unrec)} (telemetry gap) · open {len(opn)}, unknown {len(unk)}, unresolved {len(unr)}. Artifacts: out/retro_summary.md (+jsonl). Isolated from the telemetry DB by design.")
+            print("[tg] digest sent")
     except Exception as e:
         print(f"[tg] failed (non-fatal): {str(e)[:90]}")
 

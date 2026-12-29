@@ -1,6 +1,6 @@
 # Retro-graded candidate outcomes (backtest of the shadow scorer's consideration set)
 
-_Generated 2026-12-29 07:43 UTC by retro_grade_candidates.py · method: convergence rule verbatim from the nightly annotator (win ≥0.97 / lose ≤0.03, else unknown — never guessed) · ISOLATED artifacts (no writes to hygiene_runs.db)._
+_Generated 2026-12-29 07:46 UTC by retro_grade_candidates.py · method: convergence rule verbatim from the nightly annotator (win ≥0.97 / lose ≤0.03, else unknown — never guessed) · ISOLATED artifacts (no writes to hygiene_runs.db)._
 
 ## Headline counts (rows)
 - total candidate rows graded: **1628** (incl. 1 curated addendum)
