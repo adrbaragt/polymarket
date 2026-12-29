@@ -222,13 +222,17 @@ def build(out_path):
     pos_i = [i for i, v in enumerate(day_delta) if v >= 0]
     neg_i = [i for i, v in enumerate(day_delta) if v < 0]
     if pos_i:
-        b3.bar([day_center[i] for i in pos_i], [day_delta[i] for i in pos_i],
+        bp = b3.bar([day_center[i] for i in pos_i], [day_delta[i] for i in pos_i],
                width=0.72, color="#2e7d32", alpha=0.75, edgecolor="#1b5e20", linewidth=0.4,
                label="Daily P&L ≥ 0 (right axis)", zorder=1)
+        # PER-BAR DOLLAR LABELS (OWNER SPEC 2026-12-29): each bar carries its own rounded-dollar
+        # amount at its outer edge (green bars label above, red below via label_type='edge').
+        b3.bar_label(bp, fmt="%.0f", padding=2, fontsize=6.5, color="#1b5e20")
     if neg_i:
-        b3.bar([day_center[i] for i in neg_i], [day_delta[i] for i in neg_i],
+        bn = b3.bar([day_center[i] for i in neg_i], [day_delta[i] for i in neg_i],
                width=0.72, color="#c62828", alpha=0.75, edgecolor="#8e0000", linewidth=0.4,
                label="Daily P&L < 0 (right axis)", zorder=1)
+        b3.bar_label(bn, fmt="%.0f", padding=2, fontsize=6.5, color="#8e0000")
     b3.set_ylabel("daily Δ USD", fontsize=8, color="#455a64")
     b3.tick_params(axis="y", labelsize=7, colors="#455a64")
     a3.set_ylabel("PnL USD")
