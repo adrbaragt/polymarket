@@ -1,0 +1,86 @@
+{
+ "ts": "2026-12-29T00:33:18.379446+00:00",
+ "market": "Will Christopher Luxon be the next PM of New Zealand after the 2026 elections?",
+ "side": "YES",
+ "position_sh": 98.2942,
+ "cost_basis": 75.69,
+ "book_at_design": {
+  "bids": [
+   [
+    0.94,
+    0.663333
+   ],
+   [
+    0.9,
+    5.42
+   ],
+   [
+    0.89,
+    20.0
+   ]
+  ],
+  "asks": [
+   [
+    0.95,
+    5366.76
+   ],
+   [
+    0.96,
+    1514.99
+   ],
+   [
+    0.97,
+    713.88
+   ]
+  ]
+ },
+ "rungs": [
+  [
+   0.96,
+   24.6
+  ],
+  [
+   0.97,
+   24.6
+  ],
+  [
+   0.98,
+   24.6
+  ],
+  [
+   0.99,
+   24.5
+  ]
+ ],
+ "oids": [
+  "0x368104c97f90ba942628c7daaa924c412a5e4786e054018cbbe581775bfda478",
+  "0x78bef5f0448f3d65f263ab4c9857f3bfda4c23de19c1f9f736bd8b1096d018a8",
+  "0xfa25c7cb4351ace41d07c7c251666d519b36f3c9a6e06ac78a834032b1fb188f"
+ ],
+ "method": "\u00a75.4 maker ladder (owner directive 'put back the ladder'); rungs strictly above ask wall by design \u2014 disclosed deviation from literal (ask, ask+2c, ask+3c) example due to 5,366-sh congestion at 0.95 and near-empty bid side (taker exit infeasible)",
+ "rungs_actual": [
+  [
+   0.96,
+   24.6,
+   "0x368104c97f90ba942628c7daaa924c412a5e4786e054018cbbe581775bfda478"
+  ],
+  [
+   0.97,
+   24.6,
+   "0x78bef5f0448f3d65f263ab4c9857f3bfda4c23de19c1f9f736bd8b1096d018a8"
+  ],
+  [
+   0.98,
+   24.6,
+   "0xfa25c7cb4351ace41d07c7c251666d519b36f3c9a6e06ac78a834032b1fb188f"
+  ],
+  [
+   0.99,
+   24.4,
+   "0xa854ab34bcd01347bf81190a9f59487f605a96645e6ff2d6642a52c54ed26644"
+  ]
+ ],
+ "total_covered_sh": 98.2,
+ "correction_note": "initial 4-rung plan sized to data-api-rounded position 98.3; venue true balance 98.294297 rejected the last rung short by 0.0057sh \u2014 retry landed at reduced size. Holdings figure corrected.",
+ "ts_updated": "2026-12-29T00:33:31.163332+00:00"
+}
