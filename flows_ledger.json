@@ -39,6 +39,13 @@
    "kind": "deposit",
    "src": "mint(bridge)",
    "note": "on-chain pUSD Transfer-verified (chain scan 12-25); owner had said no deposit coming \u2014 flagged for confirmation; capture series shows the +$2,460.20 jump 05:35\u219205:50"
+  },
+  {
+   "ts": "2026-12-30T08:55:00Z",
+   "amount": 1841.0,
+   "kind": "deposit",
+   "src": "OWNER-STATED (exchange/bridge path unidentified)",
+   "note": "owner-stated 2026-12-30 ~08:5xZ ('1841usd have been deposited'). MEASURED: capture raw 1,619.31 @08:50Z -> live API 3,400.73 @~08:58Z = +1,781.42 net in <=8 min (delta vs stated -59.58 UNATTRIBUTED). CHAIN PROBE NEGATIVE: publicnode eth_getLogs 5x500-block chunks (0 RPC errors) over the covering range found NO inbound ERC-20 Transfer to wallet 0x2213..868B5 on pUSD / USDC.e / native-USDC -> internal-or-consolidated credit path; prior Dec-24/25 deposits were mint(bridge) WITH on-chain proof, this one lacks it. VERIFICATION-PENDING: obtain source tx hash / exchange withdrawal reference to cent-close both the path question and the -59.58 residue. Unrelated same-morning inflow +100.00 (capture 08:35->08:50Z) suspected Cuba-ceasefire-leg redemption at face (marked 107.70) - attribution carried separately."
   }
  ],
  "withdrawals": [
