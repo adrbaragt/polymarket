@@ -317,7 +317,10 @@ def build(out_path):
     # the common_requests convention so reruns stay identical.
     # Rev 2 (owner, ~18:2xZ same evening): floor raised 5200 -> 5400 — tighter framing of
     # the recent era per the follow-up request.
-    Y_FLOOR_TOP2 = 5400.0
+    # OWNER SPEC 2026-12-30 ~21:0xZ ("Set the min of the y axis of the first two panels to 7400"):
+    # floor raised 5400 -> 7400 so panels 1-2 zoom into the post-deposit regime. Consequence owned:
+    # captures below the floor (everything before today's deposit) clip out of frame by instruction.
+    Y_FLOOR_TOP2 = 7400.0
     a1.set_ylim(bottom=Y_FLOOR_TOP2)
     a2.set_ylim(bottom=Y_FLOOR_TOP2)
 
