@@ -63,6 +63,47 @@ class (panel-3 excludes it from performance automatically, same mechanism as dep
 leaving performance inflated silently; provenance hunt continues (exchange/bridge rebate inquiry
 to owner included). Cadence-idempotency footnote below stands unchanged.
 
+## DEPOSIT AUDIT SINCE YESTERDAY + TWO-BRANCH RESOLUTION OF THE +40.42 (owner directive: "trace them to the cent ... keep investigating until you find it")
+
+Credits received since 2026-12-29 00:00 Z, audited one by one:
+
+| Credit | Measured | Traced to the cent? | Source evidence tier |
+|---|---|---|---|
+| Leg-1 $100.00 (~08:4x Z Dec-30) | capture 1,519.31 → 1,619.31 | **YES, exact** | owner-stated split; capture-confirmed; chain-invisible class (see below) |
+| Leg-2 (stated $1,741.00) | see branch analysis | **PENDING one datum** | owner-stated split; capture-implied variants below |
+| Claim/redeem batches | none nonzero since Dec-29 (claim_cron.log retention; zero-batch lines since) | cleared | repo log |
+| LP rewards / yield | none new (yield ledger last Dec-25 $1.16; pilot accruals $0) | cleared | ledger + state file |
+| Overnight settles (Dec-29 wave) | feed-matched to the cent in the morning reconciliation | cleared | activity feed |
+
+**Chain-path finding applying to TODAY'S ENTIRE DEPOSIT BATCH:** unlike Dec-24/25 deposits (which
+carried `mint(bridge)` on-chain receipts), neither leg-1 nor leg-2 produces any public Transfer or
+mint event to the wallet on pUSD / USDC.e / native-USDC (zero-error chunked scans over the covering
+blocks). Today's capital therefore arrived through the same internal/consolidated path class the
++40.42 belongs to — which means chain probes CANNOT discriminate between the two surviving
+explanations for the kink. They differ ONLY in which party's number is authoritative:
+
+- **BRANCH A — owner's split exact ($100 + $1,741 = $1,841):** then a genuine **+40.42 third credit**
+  exists (platform/internal, provenance open). Consequence: flows_ledger gains an `unidentified_credit`
+  class entry; today's green bar overstates performance by ~$40.42 until classified; hunt continues
+  (escalation available: full-block log sweep of 08:50–08:57 Z).
+- **BRANCH B — capture math exact, memory approximate (leg-2 actually $1,781.42; batch total $1,881.42):**
+  then **NO ghost exists at all**: observed cash step +1,732.54 = 1,781.42 − 48.88 fill EXACTLY, probe
+  3,400.73 = 1,619.31 + 1,781.42 EXACTLY. The "+40.42" was never magic money — it was the ledger
+  entry carrying the owner-recalled rounded figure instead of the measured one, under-subtracting by
+  $40.42 and thereby inflating today's bar. Fix = amend leg-2 to the measured $1,781.42 (and batch
+  total to $1,881.42), restoring cent-traceability with zero unexplained residuals anywhere.
+
+**Discriminating datum requested from owner (single item):** the exchange/bridge withdrawal screen
+for TODAY's two transfers — displayed amounts (and tx hashes if shown). Exchange showing 100.00 +
+1,741.00 ⇒ Branch A. Exchange showing 100.00 + 1,781.42 (or equivalent pair summing 1,881.42) ⇒
+Branch B, and the ledger amendment lands immediately on owner confirmation. Until then the ledger
+keeps its verification-pending flags untouched (receipts-before-edits discipline).
+
+Both branches agree on everything already reported: deposits labeled-excluded on panel 3, fills
+neutral, placements raw-inert, walk identities intact. The only contested quantity is who owns the
+number 1,741-vs-1,781.42 — and money indeed does not appear magically; in one branch it never left
+the account unexplained at all.
+
 ## Cadence safety note
 
 The 12:10 Z automatic tick ran immediately after the manually commanded 12:05 tick and changed
