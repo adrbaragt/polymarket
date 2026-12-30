@@ -130,11 +130,11 @@ def build(out_path):
         except Exception:
             flows = []
     flows.sort(key=lambda f: f[0])
+    flow_dates = [f[0] for f in flows]
+    flow_amts = [f[1] for f in flows]
     cumflow = np.zeros(len(ts))
-    flow_marks = []
     for d0, amt in flows:
         cumflow += np.where(np.array([t >= d0 for t in ts]), amt, 0.0)
-        flow_marks.append(d0)
     pnl = tot - seed - cumflow
 
     fig, (a1, a2, a3, a4) = plt.subplots(4, 1, figsize=(10, 11.0), sharex=True,
@@ -202,9 +202,32 @@ def build(out_path):
     a3.axhline(0, color="#90a4ae", lw=0.8, ls="--")
     a3.fill_between(ts, 0, pnl, where=pnl >= 0, color="#00695c", alpha=0.12)
     a3.fill_between(ts, 0, pnl, where=pnl < 0, color="#c62828", alpha=0.12)
-    for d0 in flow_marks:
+    # DEPOSIT-EXCLUSION LABELS (owner spec 2026-12-30, post PNG review): fresh external
+    # flows (last 48 h, |amt| >= 25) get annotated tags so a reader can never mistake a
+    # deposit step for performance. Clumped flows (<=6 h apart, e.g. same-deposit multi-leg
+    # landings) render ONE combined bracket tag instead of per-leg texts that collide on a
+    # compressed ~3-week x-axis (first attempt smeared into illegibility — caught by viewing).
+    for d0 in flow_dates:
         if ts[0] <= d0 <= ts[-1]:
             a3.axvline(d0, color="#ff9800", lw=1.0, ls=":", alpha=0.8)
+    _recent = [(d, a) for d, a in zip(flow_dates, flow_amts)
+               if ts[0] <= d <= ts[-1]
+               and (dt.datetime.now(dt.timezone.utc).replace(tzinfo=None) - d).total_seconds() <= 48 * 3600
+               and abs(a) >= 25]
+    _i = 0
+    while _i < len(_recent):
+        _grp = [_recent[_i]]
+        while (_i + len(_grp) < len(_recent)
+               and (_recent[_i + len(_grp)][0] - _grp[-1][0]).total_seconds() <= 6 * 3600):
+            _grp.append(_recent[_i + len(_grp)])
+        _mid = _grp[len(_grp) // 2][0]
+        if len(_grp) == 1:
+            _txt = f"{_grp[0][1]:+,.0f} excl."
+        else:
+            _txt = " + ".join(f"{a:+,.0f}" for _, a in _grp) + " excl. (deposits)"
+        a3.annotate(_txt, (_mid, a3.get_ylim()[0]), xytext=(4, 8), textcoords="offset points",
+                    fontsize=6.5, color="#e65100", rotation=90, va="bottom")
+        _i += len(_grp)
     # daily aggregation
     byday = {}
     for t, p in zip(ts, pnl):
