@@ -36,6 +36,33 @@ five TRADE/BUY fills above).
    WRONG — it was the Abdusattorov order's instant fill printing one minute after submission.
    Disclosed here as the correction of record; no numeric surface ever depended on it.
 
+## CORRECTION OF RECORD (same day ~13:2xZ, second-resolution walk commissioned by owner: "the jump ... break it down in its components")
+
+The first-pass attribution above ("terminal kink = mark-to-market drift") was WRONG at capture-step
+resolution. The finer algebra splits the visible 08:50→09:05 Z kink (+39.39 on the PnL line) as:
+
+| Component | Amount | PnL effect |
+|---|---|---|
+| Deposit leg-2 (ledger-subtracted) | +1,741.00 cash | 0.00 (excluded by design) |
+| Abdusattorov instant fill: cash out / shares in at px | −48.88 cash, +48.88 mark | ~0.00 (buy-at-touch neutrality) |
+| Revaluation of PRE-EXISTING holdings in-step | −1.02 | −1.02 |
+| **Unresolved external credit, provenance open** | **+40.42 cash, persistent across captures** | **+40.42** |
+| Net kink | | **+39.39** |
+
+Supporting measurements: cash column 1,619.31 (08:50 Z) → 3,351.85 (09:05 Z) = +1,732.54, versus
+leg-2 minus fill = +1,692.12 expected ⇒ +40.42 residual; marks 4,023.05 → 4,070.91 = +47.86 of which
+≈ +48.88 is the new share lot ⇒ existing-holdings drift −1.02. The credit is ABSENT from the venue
+activity feed AND from all three collateral-contract chain scans (pUSD / USDC.e / native-USDC,
+zero-error chunked probes) yet persists unaltered at 09:20 Z ⇒ internal-bookkeeping class, same
+evidence tier as the deposits themselves (owner-stated/measured, verification-pending).
+
+Ripple consequence disclosed: today's green daily bar (+43..+45) is majority that same +40.42 credit,
+so the bar OVERSTATES realized performance by roughly that amount until the credit is classified.
+Proposal awaiting owner word: extend the flows_ledger kind taxonomy with an `unidentified_credit`
+class (panel-3 excludes it from performance automatically, same mechanism as deposits) rather than
+leaving performance inflated silently; provenance hunt continues (exchange/bridge rebate inquiry
+to owner included). Cadence-idempotency footnote below stands unchanged.
+
 ## Cadence safety note
 
 The 12:10 Z automatic tick ran immediately after the manually commanded 12:05 tick and changed
