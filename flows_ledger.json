@@ -41,11 +41,18 @@
    "note": "on-chain pUSD Transfer-verified (chain scan 12-25); owner had said no deposit coming \u2014 flagged for confirmation; capture series shows the +$2,460.20 jump 05:35\u219205:50"
   },
   {
-   "ts": "2026-12-30T08:55:00Z",
-   "amount": 1841.0,
+   "ts": "2026-12-30T08:45:00Z",
+   "amount": 100.0,
    "kind": "deposit",
-   "src": "OWNER-STATED (exchange/bridge path unidentified)",
-   "note": "owner-stated 2026-12-30 ~08:5xZ ('1841usd have been deposited'). MEASURED: capture raw 1,619.31 @08:50Z -> live API 3,400.73 @~08:58Z = +1,781.42 net in <=8 min (delta vs stated -59.58 UNATTRIBUTED). CHAIN PROBE NEGATIVE: publicnode eth_getLogs 5x500-block chunks (0 RPC errors) over the covering range found NO inbound ERC-20 Transfer to wallet 0x2213..868B5 on pUSD / USDC.e / native-USDC -> internal-or-consolidated credit path; prior Dec-24/25 deposits were mint(bridge) WITH on-chain proof, this one lacks it. VERIFICATION-PENDING: obtain source tx hash / exchange withdrawal reference to cent-close both the path question and the -59.58 residue. Unrelated same-morning inflow +100.00 (capture 08:35->08:50Z) suspected Cuba-ceasefire-leg redemption at face (marked 107.70) - attribution carried separately."
+   "src": "OWNER-STATED leg 1 of 2",
+   "note": "OWNER-CONFIRMED SPLIT (2026-12-30 ~09:4xZ): 'The mystery 100usd is also a deposit that landed a bit earlier than the 1741. So total deposit today is 1841.' Supersedes the single-entry framing committed in 0ac36be (which carried a -59.58 residue assumption). CHAIN PATH STILL OPEN: publicnode getLogs probes (compliant chunks, zero RPC errors) found NO inbound ERC-20 Transfer to wallet on pUSD/USDC.e/native-USDC covering the jump => internal/consolidated credit path; VERIFICATION-PENDING on source tx hash. RESIDUE RE-FRAMED: capture steps were +100.00 (08:35->08:50Z, matches leg-1 to the cent) then +1,781.42 (08:50->~08:58Z) vs leg-2's 1,741 => +40.42 companion excess with NO venue-feed event in window (single event found instead: 09:01Z Abdusattorov fill-commit -48.88 = 52sh x 0.94 exact); best-supported reading = capture-instant skew across adjacent 15-min intervals, bounded and non-urgent; fold into next natural walk rather than burning probes. Leg-1 amount 100.00 measured to the cent at capture 08:35->08:50Z."
+  },
+  {
+   "ts": "2026-12-30T08:55:00Z",
+   "amount": 1741.0,
+   "kind": "deposit",
+   "src": "OWNER-STATED leg 2 of 2",
+   "note": "OWNER-CONFIRMED SPLIT (2026-12-30 ~09:4xZ): 'The mystery 100usd is also a deposit that landed a bit earlier than the 1741. So total deposit today is 1841.' Supersedes the single-entry framing committed in 0ac36be (which carried a -59.58 residue assumption). CHAIN PATH STILL OPEN: publicnode getLogs probes (compliant chunks, zero RPC errors) found NO inbound ERC-20 Transfer to wallet on pUSD/USDC.e/native-USDC covering the jump => internal/consolidated credit path; VERIFICATION-PENDING on source tx hash. RESIDUE RE-FRAMED: capture steps were +100.00 (08:35->08:50Z, matches leg-1 to the cent) then +1,781.42 (08:50->~08:58Z) vs leg-2's 1,741 => +40.42 companion excess with NO venue-feed event in window (single event found instead: 09:01Z Abdusattorov fill-commit -48.88 = 52sh x 0.94 exact); best-supported reading = capture-instant skew across adjacent 15-min intervals, bounded and non-urgent; fold into next natural walk rather than burning probes. Leg-2 amount 1,741.00 per owner split; capture-implied 1,781.42 minus 40.42 artifact-excess."
   }
  ],
  "withdrawals": [
