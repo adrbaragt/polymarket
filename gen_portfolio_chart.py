@@ -137,57 +137,111 @@ def build(out_path):
         cumflow += np.where(np.array([t >= d0 for t in ts]), amt, 0.0)
     pnl = tot - seed - cumflow
 
-    fig, (a1, a2, a3, a4) = plt.subplots(4, 1, figsize=(10, 11.0), sharex=True,
-                                         gridspec_kw={"height_ratios": [3, 2, 2, 2]})
+    # ---- BROKEN-Y PANELS 1&2 (owner spec 2026-12-30 ~21:1xZ: "Do it with broken axis",
+    # succeeding the flat-floor revs 5200->5400->7400): each of the top two panels renders as an
+    # ADJACENT PAIR of axes sharing x — a LOWER segment carrying the pre-floor history and an UPPER
+    # segment starting at OWNER_TOP_FLOOR; diagonal slashes mark the hidden middle band. Layout is
+    # hand-placed via fig.add_axes (deterministic rects per the tight_layout-instability lesson);
+    # pairs are flush (zero gap) so the slashes bridge cleanly. Panels 3-4 stay single axes.
+    OWNER_TOP_FLOOR = 7400.0
+    fig = plt.figure(figsize=(10, 11.8))
+    _L, _R, _T, _B = 0.09, 0.88, 0.945, 0.135
+    _W = _R - _L
+    _GAP = 0.035                                   # breathing room BETWEEN visual panels only
+    _seg = [0.55, 1.15, 0.55, 1.15, 1.60, 1.60]    # b1lo b1up | b2lo b2up | p3 | p4
+    _avail = (_T - _B) - 3 * _GAP
+    _hs = [s / sum(_seg) * _avail for s in _seg]
+    _rects = []
+    _y = _T
+    for _i, _h in enumerate(_hs):
+        _y -= _h
+        _rects.append((_L, _y, _W, _h))
+        if _i != 5:
+            _y -= _GAP
+    b1u = fig.add_axes(_rects[0]); b1l = fig.add_axes(_rects[1])
+    b2u = fig.add_axes(_rects[2]); b2l = fig.add_axes(_rects[3])
+    a3 = fig.add_axes(_rects[4]); a4 = fig.add_axes(_rects[5])
+    for _ax in (b1l, b1u, b2l, b2u, a3, a4):
+        _ax.set_xlim(ts[0], ts[-1])
+        _ax.xaxis.set_major_locator(mdates.HourLocator(interval=12))
+        _ax.xaxis.set_minor_locator(mdates.HourLocator())
     fig.suptitle("Polymarket portfolio — 15-min captures (UTC)",
                  fontsize=13, fontweight="bold")
 
-    # 1) headline: total value MERGED WITH cash-out value (owner spec 2026-12-24).
-    #    Dark line = total (cash + positions at mark); purple line = cash-out (what
-    #    selling everything at best bid realises NOW); shaded gap = air.
-    a1.plot(ts, tot, color="#263238", lw=1.8, label="Portfolio total (cash + positions at mark)")
-    vidx = np.where(~np.isnan(cash_out))[0]
-    if len(vidx):
-        ts_v = [ts[int(i)] for i in vidx]
-        a1.plot(ts_v, cash_out[vidx], color="#8e24aa", lw=1.6,
-                label="Cash-out value (sell all at best bid)")
-        a1.fill_between(ts_v, cash_out[vidx], tot[vidx], color="#8e24aa", alpha=0.16,
-                        label="air — liquidity discount (mark above cash-out)")
-        li = int(vidx[-1])
-        a1.annotate(f"total ${tot[-1]:,.0f}  ·  cash-out ${cash_out[li]:,.0f}  ·  air ${air[li]:.2f}",
-                    xy=(0.985, 0.965), xycoords="axes fraction", ha="right", va="top",
-                    fontsize=8, color="#455a64")
-    a1.set_ylabel("USD")
-    a1.set_title("Portfolio total + cash-out value — shaded gap = air (liquidity discount)",
-                 fontsize=10, loc="left")
-    a1.grid(alpha=0.25)
-    a1.legend(loc="upper left", fontsize=7.5, framealpha=0.9)
+    def _low_window(vals):
+        lo = float(np.nanmin(vals))
+        hi_all = float(np.nanmax(vals))
+        below = [v for v in vals if v < 7000.0]
+        pad = max((hi_all - lo) * 0.06, 1.0)
+        if below:
+            return lo - pad, float(np.nanmax(below)) + pad
+        return lo - pad, lo + 600.0
 
-    # 2) certainty-adjusted book — OWNER SPEC 2026-12-15: threshold FAMILY.
-    #    The 97% line is the current one (full history, logged total_adjusted_usdc);
-    #    95/90/75% siblings come from the per-position captures (portfolio_positions.csv),
-    #    plotted only where those exist. Legend top-left per owner spec.
+    vidx = np.where(~np.isnan(cash_out))[0]
+    ts_v = [ts[int(i)] for i in vidx]
+
+    def _draw_total(ax, head=False):
+        ax.plot(ts, tot, color="#263238", lw=1.8, label="Portfolio total (cash + positions at mark)")
+        if len(vidx):
+            ax.plot(ts_v, cash_out[vidx], color="#8e24aa", lw=1.6,
+                    label="Cash-out value (sell all at best bid)")
+            ax.fill_between(ts_v, cash_out[vidx], tot[vidx], color="#8e24aa", alpha=0.16,
+                            label="air — liquidity discount (mark above cash-out)")
+        ax.grid(alpha=0.25)
+        ax.set_ylabel("USD")
+        if head:
+            li = int(vidx[-1]) if len(vidx) else len(ts) - 1
+            ax.annotate(f"total ${tot[-1]:,.0f}  ·  cash-out ${cash_out[li]:,.0f}  ·  air ${air[li]:.2f}",
+                        xy=(0.985, 0.965), xycoords="axes fraction", ha="right", va="top",
+                        fontsize=8, color="#455a64")
+            ax.set_title("Portfolio total + cash-out value — shaded gap = air (liquidity discount)",
+                         fontsize=10, loc="left")
+            ax.legend(loc="upper left", fontsize=7.5, framealpha=0.9)
+
     hourly_by_ts = {r["ts_utc"]: r for r in rows}
     thresh, cons_diff = threshold_adjusted(hourly_by_ts)
     col97, lw97 = THETA_STYLES[0.97]
-    a2.plot(ts, adj, color=col97, lw=lw97, label="97% — current line (resolves to certainty)")
-    a2.fill_between(ts, min(adj) * 0.997, adj, alpha=0.15, color=col97)
-    for th in (0.95, 0.90, 0.75):
-        series = thresh.get(th, {})
-        if not series:
-            continue
-        pts = sorted((dt.datetime.strptime(t, "%Y-%m-%dT%H:%M:%SZ"), v)
-                     for t, v in series.items())
-        col, lw = THETA_STYLES[th]
-        a2.plot([p[0] for p in pts], [p[1] for p in pts], color=col, lw=lw,
-                label=f">{int(th * 100)}% at $1/sh")
-    a2.set_ylabel("USD")
-    a2.set_title(f"Certainty-adjusted book — threshold family at $1/sh (97% current: "
-                 f"+\\${upl[-1]:.2f} uplift today)", fontsize=10, loc="left")
-    a2.grid(alpha=0.25)
-    a2.annotate(f"${adj[-1]:,.0f}", (ts[-1], adj[-1]), textcoords="offset points",
-                xytext=(6, 4), fontsize=9, fontweight="bold", color=col97)
-    a2.legend(loc="upper left", fontsize=7.5, framealpha=0.9)
+
+    def _draw_adj(ax, head=False):
+        ax.plot(ts, adj, color=col97, lw=lw97, label="97% — current line (resolves to certainty)")
+        ax.fill_between(ts, float(np.nanmin(adj)) * 0.997, adj, alpha=0.15, color=col97)
+        for th in (0.95, 0.90, 0.75):
+            series = thresh.get(th, {})
+            if not series:
+                continue
+            pts = sorted((dt.datetime.strptime(t, "%Y-%m-%dT%H:%M:%SZ"), v)
+                         for t, v in series.items())
+            col, lw = THETA_STYLES[th]
+            ax.plot([p[0] for p in pts], [p[1] for p in pts], color=col, lw=lw,
+                    label=f">{int(th * 100)}% at $1/sh")
+        ax.grid(alpha=0.25)
+        ax.set_ylabel("USD")
+        if head:
+            ax.annotate(f"${adj[-1]:,.0f}", (ts[-1], adj[-1]), textcoords="offset points",
+                        xytext=(6, 4), fontsize=9, fontweight="bold", color=col97)
+            ax.set_title(f"Certainty-adjusted book — threshold family at $1/sh (97% current: "
+                         f"+\\${upl[-1]:.2f} uplift today)", fontsize=10, loc="left")
+            ax.legend(loc="upper left", fontsize=7.5, framealpha=0.9)
+
+    def _style_break(ax_lo, ax_hi):
+        ax_lo.spines["top"].set_visible(False)
+        ax_hi.spines["bottom"].set_visible(False)
+        d = 0.012
+        kw = dict(transform=ax_lo.transAxes, color="k", clip_on=False)
+        ax_lo.plot((-d, +d), (-d, +d), **kw)
+        ax_lo.plot((1 - d, 1 + d), (-d, +d), **kw)
+        kw.update(transform=ax_hi.transAxes)
+        ax_hi.plot((-d, +d), (1 - d, 1 + d), **kw)
+        ax_hi.plot((1 - d, 1 + d), (1 - d, 1 + d), **kw)
+
+    _draw_total(b1l); _draw_total(b1u, head=True)
+    _lo1, _hi1 = _low_window(tot)
+    b1l.set_ylim(_lo1, _hi1); b1u.set_ylim(bottom=OWNER_TOP_FLOOR)
+    _style_break(b1l, b1u)
+    _draw_adj(b2l); _draw_adj(b2u, head=True)
+    _lo2, _hi2 = _low_window(adj)
+    b2l.set_ylim(_lo2, _hi2); b2u.set_ylim(bottom=OWNER_TOP_FLOOR)
+    _style_break(b2l, b2u)
     if cons_diff is not None:
         print(f"consistency: computed 97% line vs logged adjusted — max |diff| ${cons_diff:.4f}")
 
@@ -298,37 +352,23 @@ def build(out_path):
     a4.xaxis.set_major_formatter(mdates.DateFormatter("%b %d %H:%M"))
     a4.xaxis.set_major_locator(mdates.HourLocator(interval=12))
     a4.tick_params(axis="x", rotation=90)
-    for ax in (a1, a2, a3):
-        ax.tick_params(axis="x", labelbottom=False)
+    for ax in (b1l, b1u, b2l, b2u, a3):
+        ax.tick_params(axis="x", which="both", labelbottom=False, length=0)
 
     # Owner spec 2026-12-15: the consolidated top-right figure legend is REMOVED -
-    # each panel carries its own legend at its TOP-LEFT (a2/a3/a4 .legend calls above).
+    # each panel carries its own legend at its TOP-LEFT (head-segment .legend calls above).
 
     for sp in ("top", "right"):
-        for ax in (a1, a2, a3, a4):
+        for ax in (b1l, b1u, b2l, b2u, a3, a4):
             ax.spines[sp].set_visible(False)
     fig.text(0.99, 0.005, f"last: {ts[-1]:%Y-%m-%d %H:%M} UTC | n={len(rows)} rows",
              ha="right", fontsize=7, color="#777777")
-    # OWNER REQUEST 2026-12-27 (~18:2xZ): pin the y-floor at 5200 on the TOP TWO panels
-    # (panel 1 = equity total, panel 2 = adjusted-at-$1) so the recent era fills the frame
-    # instead of autoscaling against the pre-claim low history ($1.7k–$3k era); earlier
-    # series clip below the floor BY DESIGN. Panels 3–4 keep their own scales (a4 carries
-    # an explicit ylim above; a3 keeps its P&L twin-axis autoscale). Style lives here per
-    # the common_requests convention so reruns stay identical.
-    # Rev 2 (owner, ~18:2xZ same evening): floor raised 5200 -> 5400 — tighter framing of
-    # the recent era per the follow-up request.
-    # OWNER SPEC 2026-12-30 ~21:0xZ ("Set the min of the y axis of the first two panels to 7400"):
-    # floor raised 5400 -> 7400 so panels 1-2 zoom into the post-deposit regime. Consequence owned:
-    # captures below the floor (everything before today's deposit) clip out of frame by instruction.
-    Y_FLOOR_TOP2 = 7400.0
-    a1.set_ylim(bottom=Y_FLOOR_TOP2)
-    a2.set_ylim(bottom=Y_FLOOR_TOP2)
-
-    # OWNER SPEC 2026-12-24: tight_layout + bbox_inches="tight" proved unstable on this
-    # figure (tight-bbox explosion -> MemoryError at renderer creation); explicit margins
-    # give the right-edge annotations their room deterministically.
-    fig.subplots_adjust(left=0.09, right=0.88, top=0.945, bottom=0.135,
-                        wspace=0.18, hspace=0.32)
+    # Rev lineage of the top-two-panel framing: owner pinned a flat y-floor (5200 -> 5400 -> 7400,
+    # rulings of 2026-12-27 / 2026-12-30), then directed the BROKEN AXIS (~21:1xZ same evening):
+    # implementation lives at the head of this function (paired segments + slash marks); panels
+    # 3-4 keep their own scales (a4 explicit ylim above; a3 P&L twin-axis autoscale). Style lives
+    # here per the common_requests convention so reruns stay identical. Layout is hand-placed via
+    # add_axes rects, so NO fig.subplots_adjust below (it would clobber the deterministic rects).
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     plt.savefig(out_path, dpi=150)
     return len(rows), tot[-1], adj[-1]
