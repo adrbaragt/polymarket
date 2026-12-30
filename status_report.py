@@ -22,6 +22,10 @@ spec = importlib.util.spec_from_file_location("rp", os.path.join(HERE, "rewards_
 rp = importlib.util.module_from_spec(spec); spec.loader.exec_module(rp)
 from py_clob_client_v2.clob_types import BalanceAllowanceParams, AssetType
 import gen_portfolio_chart as gpc
+# verdict ladder extracted 2026-12-30 (owner approval "OK go ahead"): pure core lives in
+# order_verdicts.py so it is hermetically testable; behavior identical EXCEPT the new
+# at-touch spec (thin tape no longer narrates a zero-gap order as dead-book-cancel).
+from order_verdicts import classify_verdict
 
 UA = {"User-Agent": "Mozilla/5.0"}
 FUNDER = "0x2213498A03fdff66450fBBD190c01834798868B5"
@@ -127,19 +131,9 @@ for o in oo:
     if behind: s -= 1
     s += 2 if vol >= 20000 else (1 if vol >= 5000 else 0)
     if hrs is not None and hrs <= 96: s += 1
-    # assessment
-    if d.get("slug") in OVERRIDE:
-        verdict = OVERRIDE[d["slug"]]
-    elif dist is not None and dist >= 4:
-        verdict = "CANCEL — resting too far from market (lottery distance; no benign fill path)"
-    elif vol < 1000:
-        verdict = "CANCEL — dead book (near-zero flow; fills only on a market-sell)"
-    elif dist is not None and dist <= 2 and vol >= 5000:
-        verdict = "KEEP — competitive at/near the bid with real flow"
-    elif behind and hrs is not None and hrs < 12:
-        verdict = "LET LAPSE — short horizon, behind the bid; expiry frees the cash"
-    else:
-        verdict = "KEEP — patience order; re-assess at next report"
+    # assessment — ladder now lives in order_verdicts.classify_verdict (owner spec 2026-12-30);
+    # local OVERRIDE map still wins first, exactly as before.
+    verdict = classify_verdict(d.get("slug"), dist, behind, vol, hrs, overrides=OVERRIDE)
     orders.append(dict(s=s, lab=lab, q=q[:52], slug=d.get("slug"), px=px, rem=rem, usd=rem * px,
                        bb=bb, ba=ba, dist=dist, behind=behind, hrs=hrs, vol=vol, verdict=verdict))
 orders.sort(key=lambda r: -r["s"])
