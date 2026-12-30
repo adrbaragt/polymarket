@@ -92,12 +92,19 @@ explanations for the kink. They differ ONLY in which party's number is authorita
   entry carrying the owner-recalled rounded figure instead of the measured one, under-subtracting by
   $40.42 and thereby inflating today's bar. Fix = amend leg-2 to the measured $1,781.42 (and batch
   total to $1,881.42), restoring cent-traceability with zero unexplained residuals anywhere.
+  ← **CONFIRMED** by owner ~13:5xZ ("I can confirm that the second leg was 1781.42").
 
-**Discriminating datum requested from owner (single item):** the exchange/bridge withdrawal screen
-for TODAY's two transfers — displayed amounts (and tx hashes if shown). Exchange showing 100.00 +
-1,741.00 ⇒ Branch A. Exchange showing 100.00 + 1,781.42 (or equivalent pair summing 1,881.42) ⇒
-Branch B, and the ledger amendment lands immediately on owner confirmation. Until then the ledger
-keeps its verification-pending flags untouched (receipts-before-edits discipline).
+**RESOLVED (~13:5xZ):** owner confirmed leg-2 = **$1,781.42**; Branch B holds and the requested
+discriminating datum became moot — no external or unidentified credit ever existed. The apparent
++$40.42 was this ledger carrying the recalled rounded figure instead of the measured one,
+under-subtracting the PnL basis by exactly that amount. Ledger amended to the measured figure same
+cycle (verification-pending flags retired on owner confirmation); batch total for 2026-12-30 =
+**$1,881.42**, superseding the verbally-stated $1,841. Final cent-trace: 1,519.31 →(+100.00)→
+1,619.31 →(+1,781.42)→ 3,400.73 →(fill −48.88)→ 3,351.85 = run #21 snapshot; later fills tie
+capture steps to the cent. On-screen consequences: the 08:50→09:05 kink recomputes to a pure
+≈−$1.02 revaluation drag and today's daily bar shrinks from +45 to ~+$3 — the inflated
+"performance" reading was entirely the rounding slip. Money did not appear magically; in the end,
+none had.
 
 Both branches agree on everything already reported: deposits labeled-excluded on panel 3, fills
 neutral, placements raw-inert, walk identities intact. The only contested quantity is who owns the
