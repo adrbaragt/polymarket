@@ -96,6 +96,10 @@ def build(out_path):
     tot  = np.array([float(r["total_current_usdc"]) for r in rows])
     adj  = [float(r["total_adjusted_usdc"]) for r in rows]
     cash = [float(r["cash_usdc"]) for r in rows]
+    # OWNER SPEC 2026-12-30 ~21:4xZ ("additional line representing the value of the position
+    # marked to market"): positions-mark series plotted on panel 4 (cash view) alongside the
+    # free/pinned stack so collateral posture and book valuation read off one frame.
+    marks = [float(r["positions_mark_usdc"]) for r in rows]
     pin  = [float(r["pinned_usdc"]) if r.get("pinned_usdc") else np.nan for r in rows]
     upl  = [float(r["near_certain_uplift_usdc"]) for r in rows]
     air  = np.array([float(r["mark_air_usdc"]) if r.get("mark_air_usdc") else np.nan
@@ -338,8 +342,15 @@ def build(out_path):
     a4.stackplot(ts, free, pinned_band, labels=["Free cash (spendable)",
                                                 "Pinned in resting orders"],
                  colors=["#4caf50", "#ff9800"], alpha=0.8)
+    # Mark-to-market position-value line (owner spec 2026-12-30 ~21:4xZ: "additional line
+    # representing the value of the position marked to market"): drawn over the cash stack on
+    # the SAME scale so collateral posture and book valuation read off one frame. Axis top
+    # widens to cover the marks peak — owned trade-off: stack resolution compresses slightly
+    # (twin-axis variant available on request if the compression ever bothers anyone).
+    a4.plot(ts, marks, color="#1565c0", lw=1.6, label="Positions mark-to-market")
     a4.set_ylabel("USD")
-    a4.set_ylim(0, max(cs.max(), (free + pinned_band).max()) * 1.15)
+    a4.set_ylim(0, max(cs.max(), (free + pinned_band).max(),
+                       float(np.nanmax(marks))) * 1.12)
     if len(cs) and pnp[-1] > cs[-1]:
         a4.annotate(f"pinned \\${pnp[-1]:,.0f} > cash \\${cs[-1]:,.0f} → free ≈ \\$0",
                     xy=(ts[-1], cs[-1]), textcoords="offset points", xytext=(-6, 8),
